@@ -11,17 +11,16 @@ one-rep max (ORM).
 - **Quick gym logging** — each planned exercise has reps, weight and RIR
   (reps in reserve) inputs, prefilled with the target weight and RIR 1, and a
   one-tap "Log set" button. The planned line shows the ORM the prescription
-  implies at RIR 1 (`3 × 8 @ 60 kg · ORM 78 kg`). Sets appear as chips with
+  implies at RIR 1 (`3 × 8 @ 60 kg · ORM 74.7 kg`). Sets appear as chips with
   their estimated ORM
   (`8×50 kg @ RIR 1 · 65 kg ORM`); click a chip to remove that set.
 - **Estimated ORM per set** — every logged set gets a one-rep-max estimate
-  from its reps, weight and RIR. Sets with 10 or fewer performed reps use
-  **Epley**: `weight × (1 + (reps + rir) / 30)`. Sets above 10 performed reps
-  use **Lombardi**: `weight × (reps + rir)^0.10` (the
-  [Lombardi formula](https://www.vcalc.com/wiki/lombardi-one-1-rep-maximum),
-  extended with RIR). The formula is chosen by performed reps, never by
-  `reps + rir`. ORM is always derived from the logged sets; it is never
-  stored as a separate field.
+  from its reps, weight and RIR, using **Lombardi** throughout:
+  `weight × (reps + rir)^0.10`
+  ([Lombardi formula](https://www.vcalc.com/wiki/lombardi-one-1-rep-maximum),
+  extended with RIR). One curve for every rep count, so estimates move
+  continuously and no rep range sits on a formula seam. ORM is always
+  derived from the logged sets; it is never stored as a separate field.
 - **Rep-range progression** — each completed session that hits its target
   adds one rep toward that exercise's configured maximum. After the maximum
   is reached and completed again, reps reset to the configured minimum.
@@ -196,11 +195,10 @@ kilograms regardless of the setting.
   0–10.
 - **Success rule.** A session advances the exercise when it has at least
   `targetSets` logged sets whose minimum reps reach the current target.
-- **ORM formulas.** Epley `weight × (1 + (reps + rir) / 30)` at 10 or fewer
-  performed reps; Lombardi `weight × (reps + rir)^0.10` above that
-  ([source](https://www.vcalc.com/wiki/lombardi-one-1-rep-maximum)). The
-  dispatch is by performed reps, not `reps + rir`. A session's ORM is its
-  highest-ORM set. Derived only from completed logged sets; never persisted.
+- **ORM formula.** Lombardi `weight × (reps + rir)^0.10` at every rep count
+  ([source](https://www.vcalc.com/wiki/lombardi-one-1-rep-maximum)). A
+  session's ORM is its highest-ORM set. Derived only from completed logged
+  sets; never persisted.
 - **Plateau.** ORM-based, comparing completed sessions only. Two consecutive
   non-improvements of the best-set ORM over the previous session = plateau.
   Zero-load exercises use the best `reps + rir` per session so bodyweight

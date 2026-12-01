@@ -19,8 +19,6 @@ export const SET_REPS_MAX = 1000;
 export const RIR_MAX = 10;
 /** RIR assumed for legacy sets recorded without one, and the UI default. */
 export const DEFAULT_RIR = 1;
-/** Sets with at most this many performed reps estimate ORM with Epley; above it, Lombardi. */
-export const EPLEY_MAX_REPS = 9;
 /** Completed sessions required before a plateau verdict is surfaced. */
 export const PLATEAU_MIN_SESSIONS = 3;
 
@@ -106,16 +104,13 @@ export function roundToHalf(n: number): number {
  * Estimated one-rep max (ORM) for a set performed at `weight` for `reps`
  * reps with `rir` reps in reserve, in kg.
  *
- * The formula is chosen by performed reps alone, never reps + RIR:
- * - Epley for reps <= EPLEY_MAX_REPS: `weight * (1 + (reps + rir) / 30)`.
- * - Lombardi above that: `weight * (reps + rir)^0.10`
- *   (https://www.vcalc.com/wiki/lombardi-one-1-rep-maximum, extended with RIR;
- *   at RIR 0 it is exactly the published formula).
+ * Lombardi throughout: `weight * (reps + rir)^0.10`
+ * (https://www.vcalc.com/wiki/lombardi-one-1-rep-maximum, extended with RIR;
+ * at RIR 0 it is exactly the published formula). One curve for every rep
+ * count, so estimates move continuously and no rep range sits on a seam.
  */
 export function estimateOrm(weight: number, reps: number, rir: number): number {
-  return reps <= EPLEY_MAX_REPS
-    ? weight * (1 + (reps + rir) / 30)
-    : weight * Math.pow(reps + rir, 0.10);
+  return weight * Math.pow(reps + rir, 0.10);
 }
 
 export function setOrm(set: LoggedSet): number {
@@ -134,9 +129,7 @@ export function sessionOrm(sets: LoggedSet[]): number {
  * differ from the target.
  */
 export function weightForOrm(orm: number, reps: number): number {
-  const raw = reps <= EPLEY_MAX_REPS
-    ? orm / (1 + (reps + DEFAULT_RIR) / 30)
-    : orm / Math.pow(reps + DEFAULT_RIR, 0.10);
+  const raw = orm / Math.pow(reps + DEFAULT_RIR, 0.10);
   return roundToHalf(Math.round(raw * 100) / 100);
 }
 

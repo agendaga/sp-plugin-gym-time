@@ -48,7 +48,9 @@ function session(
 
 test('range progression adds reps until the configured maximum', () => {
   const sessions = [session('bench-press', '2026-11-20', [[8, 50], [8, 50], [8, 50]])];
-  assert.deepEqual(nextTarget(EX, sessions), { targetReps: 9, weight: 50 });
+  // Best set ORM 50·9^0.10 = 62.2865, ×1.025 = 63.8437, inverted for the
+  // next 9 reps at RIR 1 (÷ 10^0.10) = 50.71 → 50.5 kg.
+  assert.deepEqual(nextTarget(EX, sessions), { targetReps: 9, weight: 50.5 });
 });
 
 test('range cap resets to minimum after a successful maximum session', () => {
@@ -56,21 +58,18 @@ test('range cap resets to minimum after a successful maximum session', () => {
   const one = session('bench-press', '2026-11-18', [[8, 50], [8, 50], [8, 50]]);
   const two = session('bench-press', '2026-11-19', [[9, 50], [9, 50], [9, 50]]);
   const three = session('bench-press', '2026-11-20', [[10, 50], [10, 50], [10, 50]]);
-  // While reps advance inside the Epley range, the inverted ORM target
-  // cancels the overload bump and the load holds at 50 kg.
-  assert.deepEqual(nextTarget(range, [one]), { targetReps: 9, weight: 50 });
-  // Prescribing 10 reps inverts through Lombardi, which is more
-  // conservative than Epley at that rep count, so the same measured
-  // strength needs 54 kg: best set ORM 50·(1+10/30) = 66.6667, ×1.025 =
-  // 68.3333, ÷ 11^0.10 = 53.76 → 54.0 kg.
-  assert.deepEqual(nextTarget(range, [one, two]), { targetReps: 10, weight: 54 });
+  // Every target inverts through the same Lombardi curve now: one extra
+  // effective rep buys (n+1)^0.10 / n^0.10, about 1% at 8-10 reps, so the
+  // 2.5% overload bump is no longer fully cancelled and the load creeps up.
+  assert.deepEqual(nextTarget(range, [one]), { targetReps: 9, weight: 50.5 });
+  assert.deepEqual(nextTarget(range, [one, two]), { targetReps: 10, weight: 51 });
   // Reset step, exactly: best set ORM 50·11^0.10 = 63.5491, times the
-  // overload (×1.025) = 65.1378, inverted for 8 reps at RIR 1 (÷1.3) =
-  // 50.106 → rounded to 50.0 kg.
-  assert.deepEqual(nextTarget(range, [one, two, three]), { targetReps: 8, weight: 50 });
+  // overload (×1.025) = 65.1378, inverted for 8 reps at RIR 1 (÷ 9^0.10) =
+  // 52.285 → rounded to 52.5 kg.
+  assert.deepEqual(nextTarget(range, [one, two, three]), { targetReps: 8, weight: 52.5 });
 });
 
-test('rep reset converts Lombardi ORM to the lower Epley rep target', () => {
+test('rep reset re-inverts the Lombardi ORM at the lower rep target', () => {
   const range: ExerciseDef = { ...EX, targetRepMin: 8, targetRepMax: 12 };
   const sessions = [
     session('bench-press', '2026-11-16', [[8, 50], [8, 50], [8, 50]]),
@@ -79,16 +78,17 @@ test('rep reset converts Lombardi ORM to the lower Epley rep target', () => {
     session('bench-press', '2026-11-19', [[11, 54.5], [11, 54.5], [11, 54.5]]),
     session('bench-press', '2026-11-20', [[12, 55.5], [12, 55.5], [12, 55.5]]),
   ];
-  // The final set ORM uses Lombardi at 12 reps + 1 RIR. The next 8-rep
-  // target uses Epley and rounds the 2.5% ORM increase to 56.5 kg.
-  assert.deepEqual(nextTarget(range, sessions), { targetReps: 8, weight: 56.5 });
+  // The final best set ORM is 55.5·13^0.10 = 71.7278. The 2.5% increase,
+  // inverted for 8 reps at RIR 1 (÷ 9^0.10), lands on 59.0 kg.
+  assert.deepEqual(nextTarget(range, sessions), { targetReps: 8, weight: 59 });
 });
 
 test('a failed session keeps target reps and still applies the overload percent', () => {
   // The overload target is per completed workout: even though the session
   // fails (min reps 7 < 8), the next load is the session's best-set ORM
-  // (55·1.3 = 71.5) ×1.025 = 73.2875 inverted for the held 8 reps (÷1.3) =
-  // 56.375 → 56.5 kg, above the 55 kg lifted.
+  // (55·9^0.10 = 68.5152) ×1.025 = 70.2281, inverted for the held 8 reps.
+  // Best set and prescription share effective reps 9, so the inversion
+  // cancels the bump exactly: 55·1.025 = 56.375 → 56.5 kg.
   const sessions = [session('bench-press', '2026-11-20', [[7, 55], [8, 55], [8, 55]])];
   assert.deepEqual(nextTarget(EX, sessions), { targetReps: 8, weight: 56.5 });
 });
@@ -98,12 +98,12 @@ test('no sessions return the base range and start weight', () => {
 });
 
 test('the next load follows latest ORM even when it is below the lifted weight', () => {
-  // A failed 7-rep set at RIR 0 estimates an ORM of 123.33 kg. The next target
-  // is 126.42 kg, which inverts to 97 kg for 8 reps at RIR 1.
+  // A failed 7-rep set at RIR 0 estimates an ORM of 121.48 kg. The next
+  // target is 124.52 kg, which inverts to 100.0 kg for 8 reps at RIR 1.
   const sessions = [session('bench-press', '2026-11-20', [[7, 100, 0]])];
   const next = nextTarget(EX, sessions);
   assert.equal(next.targetReps, 8);
-  assert.equal(next.weight, 97);
+  assert.equal(next.weight, 100);
 });
 
 test('logged sets default to RIR 1 when the field is missing', () => {
@@ -133,24 +133,15 @@ test('RIR boundaries: 0 and 10 are valid, everything else is rejected', () => {
   assert.throws(() => parseLoggedSet({ reps: 8, weight: 50, rir: '2' }), ParseError);
 });
 
-test('Epley ORM applies at 9 or fewer performed reps', () => {
-  assert.equal(setOrm({ reps: 8, weight: 100, rir: 2 }), 100 * (1 + 10 / 30));
-  assert.equal(setOrm({ reps: 9, weight: 100, rir: 0 }), 100 * (1 + 9 / 30));
-});
-
-test('Lombardi ORM applies at 10 or more performed reps', () => {
+test('Lombardi ORM applies at every rep count', () => {
   // Lombardi: weight * reps^0.10 (vcalc.com/wiki/lombardi-one-1-rep-maximum),
-  // extended with RIR as reps + rir. Ten performed reps sits on the Lombardi
-  // side, so a set taken to failure there is not trusted through Epley.
+  // extended with RIR as reps + rir. One curve everywhere: estimates move
+  // continuously with reps, so no rep range sits on a formula seam.
+  assert.equal(setOrm({ reps: 3, weight: 100, rir: 0 }), 100 * Math.pow(3, 0.10));
+  assert.equal(setOrm({ reps: 9, weight: 100, rir: 5 }), 100 * Math.pow(14, 0.10));
   assert.equal(setOrm({ reps: 12, weight: 100, rir: 2 }), 100 * Math.pow(14, 0.10));
-  assert.equal(setOrm({ reps: 10, weight: 100, rir: 0 }), 100 * Math.pow(10, 0.10));
-});
-
-test('the formula is chosen by performed reps, not reps plus RIR', () => {
-  // 9 performed reps with RIR 5 stays Epley (135 kg); Lombardi at 14 total
-  // reps would estimate 100·14^0.10 ≈ 139.0 kg.
-  assert.equal(setOrm({ reps: 9, weight: 100, rir: 5 }), 100 * (1 + 14 / 30));
-  assert.notEqual(setOrm({ reps: 9, weight: 100, rir: 5 }), 100 * Math.pow(14, 0.10));
+  // More reps at the same weight never read as less strength.
+  assert.ok(setOrm({ reps: 10, weight: 65, rir: 0 }) > setOrm({ reps: 9, weight: 65, rir: 0 }));
 });
 
 test('session ORM is its highest-ORM set', () => {
@@ -158,20 +149,19 @@ test('session ORM is its highest-ORM set', () => {
     { reps: 8, weight: 80, rir: 0 },
     { reps: 6, weight: 100, rir: 2 },
   ];
-  // 80·(1+8/30) = 101.33 vs 100·(1+8/30) = 126.67.
-  assert.equal(sessionOrm(sets), 100 * (1 + 8 / 30));
+  // 80·8^0.10 = 98.49 vs 100·8^0.10 = 123.11 (same effective reps 8).
+  assert.equal(sessionOrm(sets), 100 * Math.pow(8, 0.10));
   assert.equal(sessionOrm([]), 0);
 });
 
-test('weightForOrm inverts the matching estimator at default RIR', () => {
-  // Epley branch: a 9-rep inversion divides by 1 + (9+1)/30.
-  assert.equal(weightForOrm(130, 9), 97.5);
+test('weightForOrm inverts the Lombardi estimator at default RIR', () => {
+  // An effective-reps inversion: 130 ÷ 10^0.10.
+  assert.equal(weightForOrm(130, 9), 103.5);
   // Round-trips: inverting a set's own ORM at its reps returns its weight.
   assert.equal(weightForOrm(setOrm({ reps: 9, weight: 97.5, rir: 1 }), 9), 97.5);
-  // Lombardi branch for target reps above 10.
   assert.equal(weightForOrm(setOrm({ reps: 12, weight: 100, rir: 1 }), 12), 100);
   // Results snap to the nearest 0.5 kg.
-  assert.equal(weightForOrm(100, 1), 94);
+  assert.equal(weightForOrm(100, 1), 93.5);
 });
 
 test('range fields migrate legacy repTarget with a 15 maximum', () => {
@@ -253,7 +243,7 @@ test('best set and ORM come from completed sessions only', () => {
   const a = assessProgress('bench-press', [done, incomplete]);
   assert.equal(a.sessions.length, 1);
   assert.equal(a.bestSet, done.exercises[0]!.loggedSets[0]!);
-  assert.equal(setOrm(a.bestSet!), 50 * (1 + 9 / 30));
+  assert.equal(setOrm(a.bestSet!), 50 * Math.pow(9, 0.10));
 });
 
 test('plateau needs three completed sessions', () => {
@@ -268,7 +258,7 @@ test('plateau needs three completed sessions', () => {
 
 test('plateau compares session ORM, not tonnage', () => {
   // Tonnage falls (600 → 560 → 560 kg·reps), which the volume-based verdict
-  // read as a plateau; best-set ORM rises (82 → 91 → 91 kg), so it is not one.
+  // read as a plateau; best-set ORM rises (76.3 → 87.2 → 87.2 kg), so it is not one.
   const sessions = [
     session('bench', '2026-11-16', [[10, 60]]),
     session('bench', '2026-11-18', [[8, 70]]),

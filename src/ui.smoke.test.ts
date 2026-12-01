@@ -255,8 +255,8 @@ test('generating a plan creates a plan record and workout cards', async () => {
   assert.equal(plans[0]!.exercises.length, 7); // every defined exercise
   assert.equal(view('workout').querySelectorAll('.card').length, 7);
   // The planned line shows the ORM the prescription implies at the default RIR 1:
-  // Back Squat 3×8 @ 60 kg (Epley) = 60·(1+9/30) = 78 kg.
-  assert.ok(view('workout').textContent?.includes('3 × 8 @ 60 kg · ORM 78 kg'));
+  // Back Squat 3×8 @ 60 kg (Lombardi) = 60·9^0.10 = 74.7 kg.
+  assert.ok(view('workout').textContent?.includes('3 × 8 @ 60 kg · ORM 74.7 kg'));
   const row = plans[0]!.exercises.find((e) => e.exerciseId === 'barbell-row');
   assert.deepEqual(
     { targetReps: row!.targetReps, weight: row!.weight, loggedSets: row!.loggedSets, isComplete: row!.isComplete },
@@ -666,10 +666,10 @@ test('the ORM trend chart plots completed sessions chronologically', async () =>
   const cards = [...view('progress').querySelectorAll('.card')] as HTMLElement[];
   const deadlift = cards.find((c) => c.querySelector('h3')?.textContent === 'Deadlift')!;
   const dots = [...deadlift.querySelectorAll('circle[data-day]')];
-  // Epley with RIR 0: 100·(1+5/30) ≈ 116.7, then 120·(1+3/30) = 132, oldest first.
+  // Lombardi with RIR 0: 100·5^0.10 ≈ 117.5, then 120·3^0.10 ≈ 133.9, oldest first.
   assert.deepEqual(
     dots.map((d) => `${d.getAttribute('data-day')}: ${d.getAttribute('data-orm')} kg`),
-    ['2026-11-01: 116.7 kg', '2026-11-10: 132 kg'],
+    ['2026-11-01: 117.5 kg', '2026-11-10: 133.9 kg'],
   );
   // The incomplete squat session's 150 kg set stays out of every chart.
   const squat = cards.find((c) => c.querySelector('h3')?.textContent === 'Back Squat')!;
