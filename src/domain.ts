@@ -20,7 +20,7 @@ export const RIR_MAX = 10;
 /** RIR assumed for legacy sets recorded without one, and the UI default. */
 export const DEFAULT_RIR = 1;
 /** Sets with at most this many performed reps estimate ORM with Epley; above it, Lombardi. */
-export const EPLEY_MAX_REPS = 10;
+export const EPLEY_MAX_REPS = 9;
 /** Completed sessions required before a plateau verdict is surfaced. */
 export const PLATEAU_MIN_SESSIONS = 3;
 
