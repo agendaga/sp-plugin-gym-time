@@ -41,10 +41,10 @@ one-rep max (ORM).
   ORM labels. It scales from zero or one completed session without a broken
   axis, and its points come only from completed plan exercises and their
   logged sets.
-- **Last-set chips** — the Workout and Exercises tabs show a chip with the
-  exercise's last completed set: its reps, weight and estimated ORM
-  (`99×60 kg · 95.2 kg ORM`). It is the last set of the most recent completed
-  session, across all plans; an exercise with no completed sets shows
+- **Best-set chips** — the Workout and Exercises tabs show a chip with the
+  exercise's best set from its most recent completed session: its reps, weight
+  and estimated ORM (`99×60 kg · 95.2 kg ORM`). It is the highest-ORM set of
+  that session, across all plans; an exercise with no completed sets shows
   *No completed sets*.
 - **Completed-only accounting** — progress views and next-workout generation
   use only planned exercises marked complete and their explicitly logged sets.
@@ -197,8 +197,8 @@ kilograms regardless of the setting.
   ([source](https://www.vcalc.com/wiki/lombardi-one-1-rep-maximum)). A
   session's ORM is its highest-ORM set. Derived only from completed logged
   sets; never persisted.
-- **Last-set chip.** The Workout and Exercises tabs show the last set of the
-  most recent completed session, across all plans, as
+- **Best-set chip.** The Workout and Exercises tabs show the highest-ORM set
+  of the most recent completed session, across all plans, as
   `reps × weight · ORM` in the display unit. It is a plain summary of
   completed work — no verdict, no comparison against earlier sessions; the
   Progress tab shows the per-exercise ORM trend graph instead. An exercise

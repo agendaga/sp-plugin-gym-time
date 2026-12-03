@@ -4,7 +4,7 @@
   "version": "1.4.0",
   "manifestVersion": 1,
   "minSupVersion": "20.1.0",
-  "description": "Gym Time workout tracking: quick set logging with reps, weight and RIR, Lombardi ORM-based overload progression, configurable rep ranges, shared exercises, and last-set chips from completed sessions.",
+  "description": "Gym Time workout tracking: quick set logging with reps, weight and RIR, Lombardi ORM-based overload progression, configurable rep ranges, shared exercises, and best-set chips from completed sessions.",
   "author": "zink",
   "iFrame": true,
   "sidePanel": false,

@@ -25,6 +25,7 @@ import {
   sessionOrm,
   setOrm,
   type ExerciseDef,
+  type LoggedSet,
   type PlannedExercise,
   type SessionRecord,
   type WorkoutPlan,
@@ -366,21 +367,23 @@ function fromDisplayWeight(value: number): number {
 }
 
 /**
- * Last completed set for one exercise, across all plans: the last set of the
- * most recent completed session, shown with its reps, weight and ORM.
+ * Best set of the most recent completed session for one exercise, across all
+ * plans: the highest-ORM set, shown with its reps, weight and ORM.
  */
-function lastSetChip(exerciseId: string): HTMLElement {
+function bestSetChip(exerciseId: string): HTMLElement {
   const sessions = assessProgress(exerciseId, store.plans).sessions;
   const lastSession = sessions[sessions.length - 1];
-  const sets = lastSession?.sets ?? [];
-  const lastSet = sets[sets.length - 1];
-  if (!lastSet) {
+  let bestSet: LoggedSet | null = null;
+  for (const set of lastSession?.sets ?? []) {
+    if (!bestSet || setOrm(set) > setOrm(bestSet)) bestSet = set;
+  }
+  if (!bestSet) {
     return el('span', { class: 'chip text-muted' }, 'No completed sets');
   }
   return el(
     'span',
     { class: 'chip' },
-    `${lastSet.reps}×${fmtWeight(lastSet.weight)} ${unit} · ${fmtWeight(setOrm(lastSet))} ${unit} ORM`,
+    `${bestSet.reps}×${fmtWeight(bestSet.weight)} ${unit} · ${fmtWeight(setOrm(bestSet))} ${unit} ORM`,
   );
 }
 
@@ -718,7 +721,7 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
   return el(
     'div',
     { class: 'card stack' },
-    el('div', { class: 'row' }, el('h3', { class: 'grow' }, name), lastSetChip(planned.exerciseId)),
+    el('div', { class: 'row' }, el('h3', { class: 'grow' }, name), bestSetChip(planned.exerciseId)),
     setsRow,
     loggedRow,
     el(
@@ -932,7 +935,7 @@ function renderExercisesTab(section: HTMLElement): void {
             { class: 'text-muted text-sm' },
             `${def.muscleGroup || 'No muscle group'} · +${def.overloadPct}% · ${def.targetRepMin}-${def.targetRepMax} reps × ${def.targetSets} sets · start ${fmtWeight(def.startWeight)} ${unit}`,
           ),
-          lastSetChip(def.id),
+          bestSetChip(def.id),
         ),
         el('button', { class: 'btn-icon', 'aria-label': `Edit ${def.name}`, onclick: () => void openExerciseDialog(def) }, icon('edit')),
         el(

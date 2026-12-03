@@ -216,7 +216,7 @@ test('header contains a hamburger menu and a user selector showing the profile n
   assert.ok(header.querySelector('.user-switcher .material-icons'), 'user selector lacks a person icon');
 });
 
-test('exercises tab lists the defaults with overload and last-set chips', () => {
+test('exercises tab lists the defaults with overload and best-set chips', () => {
   const items = view('exercises').querySelectorAll('.list-item');
   assert.equal(items.length, 6);
   assert.ok(view('exercises').textContent?.includes('Back Squat'));
@@ -329,21 +329,27 @@ test('a logged set chip shows its calculated ORM with a kg label', () => {
 });
 
 test('marking an exercise complete puts it in the progress view', async () => {
+  // Log a weaker second set first, so the session's best set is not its last.
+  buttonsIn(view('workout').querySelector('.card') as HTMLElement, 'Log set')[0]!.click();
+  await flush();
   const before = JSON.stringify(planRecords());
   buttonsIn(view('workout').querySelector('.card') as HTMLElement, 'Mark complete')[0]!.click();
   await flush();
   assert.notEqual(JSON.stringify(planRecords()), before);
   const firstCard = view('workout').querySelector('.card') as HTMLElement;
   assert.ok(firstCard.textContent?.includes('Complete'));
-  // The card's top-right chip shows the last completed set: the 99 reps at
-  // 60 kg (RIR 2) set logged earlier, Lombardi 60·101^0.10 ≈ 95.2 kg.
+  assert.ok(firstCard.textContent?.includes('8×60 kg @ RIR 1'));
+  // The card's top-right chip shows the session's best set (highest ORM), not
+  // the weaker set logged last: 99 reps at 60 kg with RIR 2 scores
+  // 60·101^0.10 ≈ 95.2 kg versus 60·9^0.10 ≈ 74.7 kg for 8 reps.
   const headerChip = firstCard.querySelector('h3')!.nextElementSibling as HTMLElement;
   assert.ok(headerChip.classList.contains('chip'));
   assert.ok(headerChip.textContent?.includes('99×60 kg · 95.2 kg ORM'));
+  assert.ok(!headerChip.textContent?.includes('8×60'));
 
   const progress = view('progress');
-  // Only the completed back-squat session counts: one logged set, 99 reps at
-  // 60 kg with RIR 2. Lombardi (reps > 10): 60·(99+2)^0.10 ≈ 95.2 kg.
+  // The completed back-squat session's best set is 99 reps at 60 kg with RIR 2.
+  // Lombardi (reps > 10): 60·(99+2)^0.10 ≈ 95.2 kg.
   assert.ok(progress.textContent?.includes('Completed sessions: 1'));
   assert.ok(progress.textContent?.includes('Best estimated ORM: 95.2 kg'));
   assert.ok(progress.textContent?.includes('Last session ORM: 95.2 kg'));
@@ -407,16 +413,16 @@ test('history opens older workouts for date and set edits', async () => {
   failNextPersist = true;
   chip.click();
   await flush();
-  assert.equal(planRecords()[0]!.exercises[0]!.loggedSets.length, 1);
+  assert.equal(planRecords()[0]!.exercises[0]!.loggedSets.length, 2);
   assert.ok(snacks[snacks.length - 1]?.msg.includes('Could not complete the action'));
   chip.click();
   await flush();
-  assert.equal(planRecords()[0]!.exercises[0]!.loggedSets.length, 0);
+  assert.equal(planRecords()[0]!.exercises[0]!.loggedSets.length, 1);
   assert.ok(!view('progress').textContent?.includes('Best set: 99×60 kg @ RIR 2'));
   const updatedCard = view('workout').querySelector('.card') as HTMLElement;
   buttonsIn(updatedCard, 'Log set')[0]!.click();
   await flush();
-  assert.equal(planRecords()[0]!.exercises[0]!.loggedSets.length, 1);
+  assert.equal(planRecords()[0]!.exercises[0]!.loggedSets.length, 2);
   const secondCard = view('workout').querySelectorAll('.card')[1] as HTMLElement;
   const exerciseCount = planRecords()[0]!.exercises.length;
   (secondCard.querySelector('button[aria-label="Remove from plan"]') as HTMLButtonElement).click();
