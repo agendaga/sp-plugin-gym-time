@@ -21,7 +21,6 @@ import {
   parseExerciseDef,
   parseLoggedSet,
   parseWorkoutPlan,
-  plateauStatus,
   roundToHalf,
   sessionOrm,
   setOrm,
@@ -366,16 +365,23 @@ function fromDisplayWeight(value: number): number {
   return unit === 'lb' ? roundToHalf(value / LB_PER_KG) : value;
 }
 
-function plateauChip(exerciseId: string): HTMLElement {
+/**
+ * Last completed set for one exercise, across all plans: the last set of the
+ * most recent completed session, shown with its reps, weight and ORM.
+ */
+function lastSetChip(exerciseId: string): HTMLElement {
   const sessions = assessProgress(exerciseId, store.plans).sessions;
-  const status = plateauStatus(sessions);
-  if (status === 'plateau') {
-    return el('span', { class: 'chip' }, 'Plateau');
+  const lastSession = sessions[sessions.length - 1];
+  const sets = lastSession?.sets ?? [];
+  const lastSet = sets[sets.length - 1];
+  if (!lastSet) {
+    return el('span', { class: 'chip text-muted' }, 'No completed sets');
   }
-  if (status === 'progressing') {
-    return el('span', { class: 'chip' }, 'Progressing');
-  }
-  return el('span', { class: 'chip text-muted' }, 'Not enough data');
+  return el(
+    'span',
+    { class: 'chip' },
+    `${lastSet.reps}×${fmtWeight(lastSet.weight)} ${unit} · ${fmtWeight(setOrm(lastSet))} ${unit} ORM`,
+  );
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -712,7 +718,7 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
   return el(
     'div',
     { class: 'card stack' },
-    el('div', { class: 'row' }, el('h3', { class: 'grow' }, name), plateauChip(planned.exerciseId)),
+    el('div', { class: 'row' }, el('h3', { class: 'grow' }, name), lastSetChip(planned.exerciseId)),
     setsRow,
     loggedRow,
     el(
@@ -926,7 +932,7 @@ function renderExercisesTab(section: HTMLElement): void {
             { class: 'text-muted text-sm' },
             `${def.muscleGroup || 'No muscle group'} · +${def.overloadPct}% · ${def.targetRepMin}-${def.targetRepMax} reps × ${def.targetSets} sets · start ${fmtWeight(def.startWeight)} ${unit}`,
           ),
-          plateauChip(def.id),
+          lastSetChip(def.id),
         ),
         el('button', { class: 'btn-icon', 'aria-label': `Edit ${def.name}`, onclick: () => void openExerciseDialog(def) }, icon('edit')),
         el(

@@ -216,12 +216,12 @@ test('header contains a hamburger menu and a user selector showing the profile n
   assert.ok(header.querySelector('.user-switcher .material-icons'), 'user selector lacks a person icon');
 });
 
-test('exercises tab lists the defaults with overload and plateau state', () => {
+test('exercises tab lists the defaults with overload and last-set chips', () => {
   const items = view('exercises').querySelectorAll('.list-item');
   assert.equal(items.length, 6);
   assert.ok(view('exercises').textContent?.includes('Back Squat'));
   assert.ok(view('exercises').textContent?.includes('+2.5%'));
-  assert.ok(view('exercises').textContent?.includes('Not enough data'));
+  assert.ok(view('exercises').textContent?.includes('No completed sets'));
 });
 
 test('adding a custom exercise persists under the shared exercise key', async () => {
@@ -335,6 +335,11 @@ test('marking an exercise complete puts it in the progress view', async () => {
   assert.notEqual(JSON.stringify(planRecords()), before);
   const firstCard = view('workout').querySelector('.card') as HTMLElement;
   assert.ok(firstCard.textContent?.includes('Complete'));
+  // The card's top-right chip shows the last completed set: the 99 reps at
+  // 60 kg (RIR 2) set logged earlier, Lombardi 60·101^0.10 ≈ 95.2 kg.
+  const headerChip = firstCard.querySelector('h3')!.nextElementSibling as HTMLElement;
+  assert.ok(headerChip.classList.contains('chip'));
+  assert.ok(headerChip.textContent?.includes('99×60 kg · 95.2 kg ORM'));
 
   const progress = view('progress');
   // Only the completed back-squat session counts: one logged set, 99 reps at
@@ -374,8 +379,6 @@ test('the progress graph shows session ORM and skips incomplete work', () => {
   const bench = cards.find((c) => c.querySelector('h3')?.textContent === 'Bench Press')!;
   assert.equal(bench.querySelectorAll('svg').length, 0);
   assert.ok(bench.textContent?.includes('No completed sessions yet'));
-  // Plateau wording is gone from this tab.
-  assert.ok(!view('progress').textContent?.includes('plateau'));
   openMenuAndGo('workout');
 });
 

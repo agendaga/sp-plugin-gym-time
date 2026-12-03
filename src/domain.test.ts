@@ -3,7 +3,6 @@ import { test } from 'node:test';
 
 import {
   DEFAULT_RIR,
-  PLATEAU_MIN_SESSIONS,
   ParseError,
   assessProgress,
   completedSessionsOfPlan,
@@ -12,7 +11,6 @@ import {
   parseExerciseDef,
   parseLoggedSet,
   parseWorkoutPlan,
-  plateauStatus,
   sessionOrm,
   setOrm,
   weightForOrm,
@@ -246,44 +244,10 @@ test('best set and ORM come from completed sessions only', () => {
   assert.equal(setOrm(a.bestSet!), 50 * Math.pow(9, 0.10));
 });
 
-test('plateau needs three completed sessions', () => {
-  const sessions = [
-    session('bench', '2026-11-16', [[8, 50], [8, 50], [8, 50]]),
-    session('bench', '2026-11-18', [[8, 50], [8, 50], [8, 50]]),
-    session('bench', '2026-11-20', [[8, 50], [8, 50], [8, 50]]),
-  ];
-  assert.equal(plateauStatus(sessions), 'plateau');
-  assert.equal(plateauStatus(sessions.slice(0, 2)), 'unknown');
-});
-
-test('plateau compares session ORM, not tonnage', () => {
-  // Tonnage falls (600 → 560 → 560 kg·reps), which the volume-based verdict
-  // read as a plateau; best-set ORM rises (76.3 → 87.2 → 87.2 kg), so it is not one.
-  const sessions = [
-    session('bench', '2026-11-16', [[10, 60]]),
-    session('bench', '2026-11-18', [[8, 70]]),
-    session('bench', '2026-11-20', [[8, 70]]),
-  ];
-  assert.equal(plateauStatus(sessions), 'progressing');
-});
-
-test('zero-load sessions fall back to reps plus RIR for plateau', () => {
-  const sessions = [
-    session('pullup', '2026-11-16', [[8, 0]]),
-    session('pullup', '2026-11-18', [[8, 0]]),
-    session('pullup', '2026-11-20', [[9, 0]]),
-  ];
-  assert.equal(plateauStatus(sessions), 'progressing');
-});
-
 test('generatePlan uses range targets and base weight without sessions', () => {
   const next = generatePlan([EX], [], '2026-11-22');
   assert.equal(next.exercises[0]!.targetReps, 8);
   assert.equal(next.exercises[0]!.weight, 50);
   assert.equal(next.exercises[0]!.loggedSets.length, 0);
   assert.equal(next.exercises[0]!.isComplete, false);
-});
-
-test('PLATEAU_MIN_SESSIONS is 3', () => {
-  assert.equal(PLATEAU_MIN_SESSIONS, 3);
 });

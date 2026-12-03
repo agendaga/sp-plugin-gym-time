@@ -19,8 +19,6 @@ export const SET_REPS_MAX = 1000;
 export const RIR_MAX = 10;
 /** RIR assumed for legacy sets recorded without one, and the UI default. */
 export const DEFAULT_RIR = 1;
-/** Completed sessions required before a plateau verdict is surfaced. */
-export const PLATEAU_MIN_SESSIONS = 3;
 
 export interface ExerciseDef {
   /** Stable id; the synced storage key is derived from it. */
@@ -74,8 +72,6 @@ export interface SessionRecord {
   exerciseId: string;
   sets: LoggedSet[];
 }
-
-export type PlateauStatus = 'unknown' | 'progressing' | 'plateau';
 
 export interface ProgressionTarget {
   targetReps: number;
@@ -371,31 +367,6 @@ export function nextTarget(
     targetReps = nextReps;
   }
   return { targetReps, weight };
-}
-
-/**
- * Plateau verdict for one exercise. Only completed sessions are compared:
- * fewer than PLATEAU_MIN_SESSIONS is 'unknown'; a plateau is when the last
- * two sessions each failed to beat the best-set ORM of the one before them.
- * Zero-load sessions fall back to their best reps + RIR so bodyweight
- * progress stays visible.
- */
-export function plateauStatus(sessions: SessionRecord[]): PlateauStatus {
-  const sorted = sortSessions(sessions);
-  if (sorted.length < PLATEAU_MIN_SESSIONS) {
-    return 'unknown';
-  }
-  const scores = sorted.map((session) => {
-    const orm = sessionOrm(session.sets);
-    return orm > 0
-      ? orm
-      : session.sets.reduce((best, set) => Math.max(best, set.reps + set.rir), 0);
-  });
-  const n = scores.length;
-  if (scores[n - 1]! <= scores[n - 2]! && scores[n - 2]! <= scores[n - 3]!) {
-    return 'plateau';
-  }
-  return 'progressing';
 }
 
 // --- plan generation -----------------------------------------------------

@@ -41,13 +41,11 @@ one-rep max (ORM).
   ORM labels. It scales from zero or one completed session without a broken
   axis, and its points come only from completed plan exercises and their
   logged sets.
-- **Plateau awareness** — the Workout and Exercises tabs label an exercise
-  *Plateau* when its last two completed sessions both failed to beat the
-  best-set ORM of the session before them. Fewer than 3 completed sessions
-  shows *Not enough data* instead.
-  Zero-load sessions fall back to their best `reps + rir` so bodyweight
-  progress stays visible. The Progress tab shows the ORM trend graph instead
-  of a plateau label.
+- **Last-set chips** — the Workout and Exercises tabs show a chip with the
+  exercise's last completed set: its reps, weight and estimated ORM
+  (`99×60 kg · 95.2 kg ORM`). It is the last set of the most recent completed
+  session, across all plans; an exercise with no completed sets shows
+  *No completed sets*.
 - **Completed-only accounting** — progress views and next-workout generation
   use only planned exercises marked complete and their explicitly logged sets.
   Planned targets and incomplete work are never counted as performance.
@@ -109,13 +107,13 @@ npm run pack        # build + zip (manifest.json, index.html, icon.svg)
 Layout:
 
 - `src/domain.ts` — pure domain model: types, parse/validate, ORM estimators,
-  progression, plateau, completed-only assessment. No DOM, no PluginAPI.
+  progression, completed-only assessment. No DOM, no PluginAPI.
 - `src/ui.ts` — iframe UI. The only file that talks to the host bridge.
 - `src/index.template.html` — HTML shell and the little custom CSS; all CSS
   and JS is inlined into the shipped `index.html` by the build.
 - `src/domain.test.ts` — behavioral tests: RIR parsing and boundaries, ORM
-  formulas, ORM-based load targets, rep-range progression, plateau
-  classification, completed-only assessment, and parse validation.
+  formulas, ORM-based load targets, rep-range progression,
+  completed-only assessment, and parse validation.
 - `src/ui.smoke.test.ts` — runs the compiled UI in jsdom against a stub
   PluginAPI and drives boot → add exercise → generate → log (with RIR) →
   complete → progress end to end.
@@ -199,13 +197,12 @@ kilograms regardless of the setting.
   ([source](https://www.vcalc.com/wiki/lombardi-one-1-rep-maximum)). A
   session's ORM is its highest-ORM set. Derived only from completed logged
   sets; never persisted.
-- **Plateau.** ORM-based, comparing completed sessions only. Two consecutive
-  non-improvements of the best-set ORM over the previous session = plateau.
-  Zero-load exercises use the best `reps + rir` per session so bodyweight
-  progress is visible. Equal scores count as non-improvement. Deliberately
-  simple: it flags "nothing is going up" rather than diagnosing why. The
-  label appears on the Workout and Exercises tabs; the Progress tab shows the
-  per-exercise ORM trend graph instead.
+- **Last-set chip.** The Workout and Exercises tabs show the last set of the
+  most recent completed session, across all plans, as
+  `reps × weight · ORM` in the display unit. It is a plain summary of
+  completed work — no verdict, no comparison against earlier sessions; the
+  Progress tab shows the per-exercise ORM trend graph instead. An exercise
+  with no completed sets shows *No completed sets*.
 - **ORM trend graph.** One point per completed session at its session ORM
   (the highest-ORM set), plotted oldest to newest in a dependency-free SVG
   line chart with per-point date and ORM labels (a `<title>` tooltip per
