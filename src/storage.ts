@@ -120,7 +120,18 @@ async function readStore(profileId: string): Promise<StoreReadResult> {
   const keys = await PluginAPI.listSyncedDataKeys();
   const sharedExerciseKeys = new Set(keys.filter((key) => key.startsWith(EX_PREFIX)));
   let unreadable = 0;
-  for (const key of keys) {
+  const matchingKeys = keys.filter((key) =>
+    key.startsWith(PROFILE_PREFIX) ||
+    key.startsWith(EX_PREFIX) ||
+    /^user:[\w-]+:ex:.+$/.test(key) ||
+    key.startsWith(profileKeys.plans) ||
+    key.startsWith(profileKeys.splits) ||
+    key === profileKeys.settings);
+  const records = await Promise.all(matchingKeys.map(async (key) => ({
+    key,
+    raw: await PluginAPI.loadSyncedData(key),
+  })));
+  for (const { key, raw } of records) {
     const isProfile = key.startsWith(PROFILE_PREFIX);
     const isSharedExercise = key.startsWith(EX_PREFIX);
     const isLegacyProfileExercise = /^user:[\w-]+:ex:.+$/.test(key);
@@ -129,7 +140,6 @@ async function readStore(profileId: string): Promise<StoreReadResult> {
     const isSplit = key.startsWith(profileKeys.splits);
     const isSettings = key === profileKeys.settings;
     if (!isProfile && !isExercise && !isPlan && !isSplit && !isSettings) continue;
-    const raw = await PluginAPI.loadSyncedData(key);
     if (raw === null || raw === '') continue;
     let parsed: unknown;
     try {
@@ -143,6 +153,10 @@ async function readStore(profileId: string): Promise<StoreReadResult> {
       try {
         exercise = parseExerciseDef(parsed);
       } catch {
+        unreadable++;
+        continue;
+      }
+      if (isSharedExercise ? key !== exKey(exercise.id) : !key.endsWith(`:ex:${exercise.id}`)) {
         unreadable++;
         continue;
       }
@@ -164,7 +178,9 @@ async function readStore(profileId: string): Promise<StoreReadResult> {
         if (key !== profileKey(profile.id)) throw new ParseError('User key does not match');
         loadedProfiles.push(profile);
       } else if (isPlan) {
-        plans.push(parseWorkoutPlan(parsed));
+        const plan = parseWorkoutPlan(parsed);
+        if (key !== planKey(plan.id, profileId)) throw new ParseError('Plan key does not match');
+        plans.push(plan);
       } else if (isSplit) {
         const split = parseWorkoutSplit(parsed);
         if (key !== splitKey(profileId, split.id)) throw new ParseError('Split key does not match');

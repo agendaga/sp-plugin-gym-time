@@ -223,8 +223,16 @@ function openManageUsersDialog(deps: SettingsDeps): void {
     if (result !== 'Delete user') return;
     await deleteUserRecords(selected);
     if (state.activeProfile === selected) {
-      await loadStore(DEFAULT_PROFILE);
       state.activeProfile = DEFAULT_PROFILE;
+      state.profiles = state.profiles.filter((item) => item.id !== selected);
+      state.store = { exercises: [], plans: [], splits: [] };
+      state.unit = 'kg';
+      state.selectedPlanId = null;
+      try {
+        await loadStore(DEFAULT_PROFILE);
+      } catch {
+        snack('The user was deleted, but default data could not be loaded. Reload the plugin to retry.', 'WARNING');
+      }
     } else {
       state.profiles = state.profiles.filter((item) => item.id !== selected);
     }

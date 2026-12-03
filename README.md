@@ -27,11 +27,13 @@ one-rep max (ORM).
 - **ORM-based load targets** — after every completed workout the next load
   target is that workout's best set's ORM multiplied by the exercise's
   overload percent, inverted for the next target reps (assuming RIR 1) and
-  rounded to the nearest 0.5 kg. While reps are advancing, the inversion
-  cancels the bump and the load holds steady; at the rep reset it produces
-  the explicit load increase. The overload percent applies even when a failed
-  workout keeps the same reps, because the overload target is per completed
-  workout. The first workout uses the exercise's start weight.
+  rounded to the nearest 0.5 kg. The same Lombardi curve applies at every rep
+  count. One extra effective rep changes its estimate by about 1%, so it
+  offsets much, but not all, of the 2.5% overload: a 50 kg target advances to
+  50.5 kg while reps increase. Resetting to the minimum reps produces a larger
+  load increase. The overload percent applies even when a failed workout keeps
+  the same reps, because the overload target is per completed workout. The
+  first workout uses the exercise's start weight.
 - **Per-exercise overload and rep ranges** — every exercise definition carries
   its own overload percent, minimum and maximum target reps, set count and
   starting weight, editable any time. Custom exercises can be added and deleted.
@@ -182,9 +184,11 @@ kilograms regardless of the setting.
   computed from that workout's best set: `targetOrm = setOrm(bestSet) ×
   (1 + overloadPct / 100)`, then the estimator matching the next target reps
   is inverted at RIR 1 and the result is rounded to the nearest 0.5 kg.
-  - Within the same formula range, increasing the rep target usually offsets
-    the overload bump. The change from 10 to 11 reps switches formulas, so the
-    prescribed load can jump at that boundary.
+  - Lombardi is used continuously at every rep count. One additional
+    effective rep changes the estimate by about 1%, so a 2.5% overload still
+    causes a small load increase while reps advance. Resetting to the minimum
+    rep target causes a larger increase, as the same ORM is inverted for
+    fewer reps.
   - The explicit percentage increase is kept even when a failed workout
     leaves the next target reps unchanged: the overload target is per
     completed workout.

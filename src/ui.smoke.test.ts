@@ -10,10 +10,16 @@ import { JSDOM } from 'jsdom';
 import { setOrm } from './domain.js';
 import { state } from './state.js';
 
+// These tests intentionally share one DOM, storage map, and app state. The
+// workout cases build on the initial plan, and user/split cases reuse profiles
+// created earlier. Keep declaration order and do not enable test concurrency.
 const mem: Record<string, string> = {};
 const registeredHooks: Array<{ hook: string; fn: () => void }> = [];
 const snacks: Array<{ msg: string; type?: string }> = [];
 let failNextPersist = false;
+let failNextLoadForKey: string | null = null;
+let holdLoads = false;
+const pendingLoadReleases: Array<() => void> = [];
 let blockNextPersist = false;
 let releasePersist: (() => void) | undefined;
 let confirmDialog = true;
@@ -26,6 +32,13 @@ const stubAPI = {
     return Object.keys(mem).filter((k) => mem[k] !== '');
   },
   async loadSyncedData(key: string): Promise<string | null> {
+    if (failNextLoadForKey === key) {
+      failNextLoadForKey = null;
+      throw new Error('simulated storage read failure');
+    }
+    if (holdLoads) {
+      await new Promise<void>((resolve) => pendingLoadReleases.push(resolve));
+    }
     return mem[key] ?? null;
   },
   async persistDataSynced(data: string, key?: string): Promise<void> {
@@ -612,7 +625,7 @@ test('deleting the selected workout opens a remaining workout instead', async ()
   );
 });
 
-test('user deletion removes only the selected profile and preserves shared exercises', async () => {
+test('user deletion preserves shared exercises and safely handles fallback-load failure', async () => {
   document.getElementById('manage-users')!.click();
   const addDialog = lastDialog();
   (addDialog.querySelector('#profile-name') as HTMLInputElement).value = 'Disposable';
@@ -659,6 +672,13 @@ test('user deletion removes only the selected profile and preserves shared exerc
   assert.ok(mem[`profile:${userId}`]);
   assert.ok(snacks[snacks.length - 1]?.msg.includes('Failed to delete'));
 
+  assert.equal(state.activeProfile, userId);
+  assert.ok(state.store.plans.some((plan) => plan.id === 'p-disposable'));
+  assert.ok(state.store.splits.some((split) => split.id === 's1'));
+  assert.equal(state.unit, 'lb');
+  const previousDefaultSettings = mem['settings:default'];
+  mem['settings:default'] = JSON.stringify({ unit: 'lb' });
+  failNextLoadForKey = 'settings:default';
   buttonsIn(manage, 'Delete user')[0]!.click();
   await flush();
   assert.equal(mem[`profile:${userId}`], '');
@@ -672,7 +692,17 @@ test('user deletion removes only the selected profile and preserves shared exerc
     sharedKeysBefore,
   );
   assert.equal(select.value, 'default');
+  assert.equal(state.activeProfile, 'default');
+  assert.ok(!state.profiles.some((item) => item.id === userId));
+  assert.deepEqual(state.store, { exercises: [], plans: [], splits: [] });
+  assert.equal(state.unit, 'kg');
+  assert.equal(state.selectedPlanId, null);
+  assert.ok(snacks[snacks.length - 1]?.msg.includes('default data could not be loaded'));
   assert.equal(document.contains(manage), false);
+  if (previousDefaultSettings === undefined) delete mem['settings:default'];
+  else mem['settings:default'] = previousDefaultSettings;
+  registeredHooks[0]!.fn();
+  await flush();
 
   document.getElementById('manage-users')!.click();
   const defaultDialog = lastDialog();
@@ -952,4 +982,73 @@ test('pounds convert the display and inputs while storage stays canonical kg', a
   assert.ok(chipKg.textContent?.includes('45.5 kg @ RIR 1'));
 
   delete mem['plan:lb-fixture'];
+});
+
+test('mismatched plan and exercise keys are skipped without legacy migration', async () => {
+  const otherId = nonDefaultProfileId();
+  mem['plan:mismatched-plan-key'] = JSON.stringify({
+    id: 'embedded-plan-id',
+    day: '2026-11-23',
+    exercises: [],
+  });
+  mem['ex:mismatched-shared-key'] = JSON.stringify({
+    id: 'embedded-shared-id',
+    name: 'Mismatched shared exercise',
+    muscleGroup: 'Test',
+    overloadPct: 2.5,
+    targetRepMin: 8,
+    targetRepMax: 12,
+    targetSets: 3,
+    startWeight: 40,
+  });
+  mem[`user:${otherId}:ex:mismatched-legacy-key`] = JSON.stringify({
+    id: 'embedded-legacy-id',
+    name: 'Mismatched legacy exercise',
+    muscleGroup: 'Test',
+    overloadPct: 2.5,
+    targetRepMin: 8,
+    targetRepMax: 12,
+    targetSets: 3,
+    startWeight: 40,
+  });
+
+  registeredHooks[0]!.fn();
+  await flush();
+
+  assert.ok(!state.store.plans.some((plan) => plan.id === 'embedded-plan-id'));
+  assert.ok(!state.store.exercises.some((exercise) =>
+    ['embedded-shared-id', 'embedded-legacy-id'].includes(exercise.id)));
+  assert.equal(mem['ex:embedded-legacy-id'], undefined);
+  assert.ok(snacks[snacks.length - 1]?.msg.includes('Skipped 3 unreadable synced record(s)'));
+});
+
+test('synced storage records load concurrently', async () => {
+  mem['plan:concurrent-plan'] = JSON.stringify({
+    id: 'concurrent-plan',
+    day: '2026-11-24',
+    exercises: [],
+  });
+  mem['ex:concurrent-exercise'] = JSON.stringify({
+    id: 'concurrent-exercise',
+    name: 'Concurrent exercise',
+    muscleGroup: 'Test',
+    overloadPct: 2.5,
+    targetRepMin: 8,
+    targetRepMax: 12,
+    targetSets: 3,
+    startWeight: 40,
+  });
+
+  holdLoads = true;
+  try {
+    registeredHooks[0]!.fn();
+    await flush();
+    assert.ok(pendingLoadReleases.length > 1, 'matching records should be loading together');
+  } finally {
+    holdLoads = false;
+    for (const release of pendingLoadReleases.splice(0)) release();
+  }
+  await flush();
+  assert.ok(state.store.plans.some((plan) => plan.id === 'concurrent-plan'));
+  assert.ok(state.store.exercises.some((exercise) => exercise.id === 'concurrent-exercise'));
 });
