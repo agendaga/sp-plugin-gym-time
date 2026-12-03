@@ -108,12 +108,20 @@ Layout:
 
 - `src/domain.ts` — pure domain model: types, parse/validate, ORM estimators,
   progression, completed-only assessment. No DOM, no PluginAPI.
-- `src/ui.ts` — iframe UI. The only file that talks to the host bridge.
+- `src/state.ts` — shared mutable app state and the exercise selector.
+- `src/plugin.ts` — typed `PluginAPI` bridge and host snack feedback.
+- `src/dom.ts` — dependency-free DOM and dialog helpers.
+- `src/storage.ts` — synced-key grammar, load and legacy migration, saves,
+  deletes, and seeding.
+- `src/settings.ts` — settings view: users, units, and workout splits.
+- `src/chart.ts` — dependency-free SVG ORM trend chart.
+- `src/ui.ts` — iframe shell, workout/history/exercises/progress views, boot.
 - `src/index.template.html` — HTML shell and the little custom CSS; all CSS
   and JS is inlined into the shipped `index.html` by the build.
 - `src/domain.test.ts` — behavioral tests: RIR parsing and boundaries, ORM
-  formulas, ORM-based load targets, rep-range progression,
+  formulas, ORM-based load targets, rep-range progression, best-set selection,
   completed-only assessment, and parse validation.
+- `src/storage.test.ts` — profile-scoped key grammar and deletion membership.
 - `src/ui.smoke.test.ts` — runs the compiled UI in jsdom against a stub
   PluginAPI and drives boot → add exercise → generate → log (with RIR) →
   complete → progress end to end.

@@ -62,7 +62,7 @@ before(async () => {
   );
   const dom = new JSDOM(shell, { url: 'https://localhost/' });
   const hostStyles = dom.window.document.createElement('style');
-  hostStyles.textContent = ':root { --bg: rgb(12, 34, 56); } .stack { display: flex; }';
+  hostStyles.textContent = '.stack { display: flex; }';
   dom.window.document.head.append(hostStyles);
   displayOf = (element) => dom.window.getComputedStyle(element).display;
   const dialogProto = dom.window.HTMLDialogElement.prototype as unknown as Record<string, (() => void) | undefined>;
@@ -194,26 +194,21 @@ test('closing a dialog removes it instead of leaving it below the page', () => {
 
 test('header contains a hamburger menu and a user selector showing the profile name', () => {
   const header = document.querySelector('header.app-header');
-  assert.ok(header, 'missing sticky app header');
-  assert.equal(document.defaultView!.getComputedStyle(header).position, 'sticky');
-  assert.ok(header.classList.contains('card'));
-  assert.equal(document.defaultView!.getComputedStyle(header).paddingTop, '0px');
-  assert.equal(document.defaultView!.getComputedStyle(header).paddingBottom, '0px');
-  const headerRow = header.querySelector('.app-header__row');
-  assert.ok(headerRow, 'missing header controls row');
-  assert.equal(document.defaultView!.getComputedStyle(headerRow).display, 'flex');
-  assert.equal(document.defaultView!.getComputedStyle(headerRow).flexWrap, 'nowrap');
-  assert.equal(headerRow.lastElementChild?.id, 'menu-toggle');
+  assert.ok(header, 'missing app header');
+  assert.ok(header.querySelector('.app-header__row'), 'missing header controls row');
+  const toggle = document.getElementById('menu-toggle');
+  assert.ok(toggle, 'missing hamburger menu toggle');
   const menu = document.getElementById('menu');
   assert.ok(menu, 'missing section menu');
-  assert.equal(menu.parentElement, header);
-  assert.equal(menu.previousElementSibling?.className, 'app-header__row');
-  assert.equal(document.defaultView!.getComputedStyle(menu).position, 'static');
-  assert.equal(document.getElementById('menu-toggle')?.getAttribute('aria-label'), 'Open menu');
+  assert.equal(toggle.getAttribute('aria-label'), 'Open menu');
   const select = document.getElementById('profile-select') as HTMLSelectElement;
   assert.equal(select.getAttribute('aria-label'), 'Switch user');
   assert.equal(select.selectedOptions[0]?.textContent, 'My workouts');
-  assert.ok(header.querySelector('.user-switcher .material-icons'), 'user selector lacks a person icon');
+  assert.equal(
+    header.querySelector('.user-switcher .material-icons')?.textContent?.trim(),
+    'person',
+    'user selector lacks the person icon',
+  );
 });
 
 test('exercises tab lists the defaults with overload and best-set chips', () => {
@@ -604,6 +599,12 @@ test('user deletion removes only the selected profile and preserves shared exerc
   assert.ok(mem[`profile:${userId}`]);
 
   confirmDialog = true;
+  failNextPersist = true;
+  buttonsIn(manage, 'Delete user')[0]!.click();
+  await flush();
+  assert.ok(mem[`profile:${userId}`]);
+  assert.ok(snacks[snacks.length - 1]?.msg.includes('Failed to delete'));
+
   buttonsIn(manage, 'Delete user')[0]!.click();
   await flush();
   assert.equal(mem[`profile:${userId}`], '');

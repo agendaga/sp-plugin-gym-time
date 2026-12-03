@@ -5,11 +5,15 @@ import {
   DEFAULT_RIR,
   ParseError,
   assessProgress,
+  bestSetOf,
   completedSessionsOfPlan,
   generatePlan,
   nextTarget,
   parseExerciseDef,
   parseLoggedSet,
+  parseProfile,
+  parseUserSettings,
+  parseWorkoutSplit,
   parseWorkoutPlan,
   sessionOrm,
   setOrm,
@@ -152,6 +156,23 @@ test('session ORM is its highest-ORM set', () => {
   assert.equal(sessionOrm([]), 0);
 });
 
+test('bestSetOf returns null for empty input', () => {
+  assert.equal(bestSetOf([]), null);
+});
+
+test('bestSetOf picks the highest-ORM set across a mixed list', () => {
+  const low: LoggedSet = { reps: 5, weight: 80, rir: 3 };
+  const high: LoggedSet = { reps: 8, weight: 100, rir: 1 };
+  const sets: LoggedSet[] = [low, { reps: 10, weight: 60, rir: 0 }, high];
+  assert.equal(bestSetOf(sets), high);
+});
+
+test('bestSetOf keeps the first set on a tie', () => {
+  const first: LoggedSet = { reps: 9, weight: 65, rir: 1 };
+  const tied: LoggedSet = { reps: 10, weight: 65, rir: 0 };
+  assert.equal(bestSetOf([first, tied]), first);
+});
+
 test('weightForOrm inverts the Lombardi estimator at default RIR', () => {
   // An effective-reps inversion: 130 ÷ 10^0.10.
   assert.equal(weightForOrm(130, 9), 103.5);
@@ -250,4 +271,73 @@ test('generatePlan uses range targets and base weight without sessions', () => {
   assert.equal(next.exercises[0]!.weight, 50);
   assert.equal(next.exercises[0]!.loggedSets.length, 0);
   assert.equal(next.exercises[0]!.isComplete, false);
+});
+
+test('per-user record parsers reject null, arrays, and values of the wrong type', () => {
+  const parsers = [parseProfile, parseWorkoutSplit, parseUserSettings];
+  for (const parse of parsers) {
+    for (const raw of [null, [], 'record', 42]) {
+      assert.throws(() => parse(raw), ParseError);
+    }
+  }
+});
+
+test('profile parsing trims a non-empty name and preserves its id', () => {
+  assert.deepEqual(parseProfile({ id: 'profile-1', name: '  Sam  ' }), {
+    id: 'profile-1',
+    name: 'Sam',
+  });
+});
+
+test('profile parsing rejects missing, empty, or invalid required fields', () => {
+  for (const raw of [
+    { name: 'Sam' },
+    { id: '', name: 'Sam' },
+    { id: 'profile/1', name: 'Sam' },
+    { id: 'profile-1' },
+    { id: 'profile-1', name: '' },
+    { id: 'profile-1', name: ' \t ' },
+  ]) {
+    assert.throws(() => parseProfile(raw), ParseError);
+  }
+});
+
+test('workout split parsing trims its name and deduplicates exercise ids', () => {
+  assert.deepEqual(
+    parseWorkoutSplit({
+      id: 'split-1',
+      name: '  Push day  ',
+      exerciseIds: ['squat', 'bench-press', 'squat'],
+    }),
+    {
+      id: 'split-1',
+      name: 'Push day',
+      exerciseIds: ['squat', 'bench-press'],
+    },
+  );
+});
+
+test('workout split parsing rejects invalid fields and exercise ids', () => {
+  for (const raw of [
+    { name: 'Push day', exerciseIds: [] },
+    { id: '', name: 'Push day', exerciseIds: [] },
+    { id: 'split/1', name: 'Push day', exerciseIds: [] },
+    { id: 'split-1', exerciseIds: [] },
+    { id: 'split-1', name: '', exerciseIds: [] },
+    { id: 'split-1', name: 'Push day' },
+    { id: 'split-1', name: 'Push day', exerciseIds: 'squat' },
+    { id: 'split-1', name: 'Push day', exerciseIds: [1] },
+    { id: 'split-1', name: 'Push day', exerciseIds: [''] },
+    { id: 'split-1', name: 'Push day', exerciseIds: [' \t '] },
+  ]) {
+    assert.throws(() => parseWorkoutSplit(raw), ParseError);
+  }
+});
+
+test('user settings accept only kg and lb', () => {
+  assert.deepEqual(parseUserSettings({ unit: 'kg' }), { unit: 'kg' });
+  assert.deepEqual(parseUserSettings({ unit: 'lb' }), { unit: 'lb' });
+  for (const raw of [{}, { unit: 'KG' }, { unit: 'oz' }, { unit: null }]) {
+    assert.throws(() => parseUserSettings(raw), ParseError);
+  }
 });
