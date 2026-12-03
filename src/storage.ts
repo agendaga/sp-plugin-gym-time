@@ -86,6 +86,9 @@ interface LegacyExerciseMigration {
 }
 
 interface StoreReadResult {
+  profiles: Profile[];
+  store: typeof state.store;
+  unit: 'kg' | 'lb';
   unreadable: number;
   legacyMigrations: LegacyExerciseMigration[];
 }
@@ -95,8 +98,11 @@ export async function loadStore(profileId = state.activeProfile): Promise<number
     state.storageSupported = false;
     return 0;
   }
-  const { unreadable, legacyMigrations } = await readStore(profileId);
+  const { profiles, store, unit, unreadable, legacyMigrations } = await readStore(profileId);
   await migrateLegacyProfileExercises(legacyMigrations);
+  state.profiles = profiles;
+  state.store = store;
+  state.unit = unit;
   if (unreadable > 0) {
     snack(`Skipped ${unreadable} unreadable synced record(s)`, 'WARNING');
   }
@@ -172,11 +178,10 @@ async function readStore(profileId: string): Promise<StoreReadResult> {
   }
   plans.sort((a, b) => dayKey(b).localeCompare(dayKey(a)));
   const defaultProfile = loadedProfiles.find((profile) => profile.id === DEFAULT_PROFILE);
-  state.profiles = [defaultProfile ?? { id: DEFAULT_PROFILE, name: 'My workouts' },
+  const profiles = [defaultProfile ?? { id: DEFAULT_PROFILE, name: 'My workouts' },
     ...loadedProfiles.filter((profile) => profile.id !== DEFAULT_PROFILE)];
-  state.store = { exercises, plans, splits: loadedSplits };
-  state.unit = loadedUnit;
-  return { unreadable, legacyMigrations };
+  const store = { exercises, plans, splits: loadedSplits };
+  return { profiles, store, unit: loadedUnit, unreadable, legacyMigrations };
 }
 
 async function migrateLegacyProfileExercises(migrations: LegacyExerciseMigration[]): Promise<void> {

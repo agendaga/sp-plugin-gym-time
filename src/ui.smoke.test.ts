@@ -8,6 +8,7 @@ import { test, before } from 'node:test';
 import { JSDOM } from 'jsdom';
 
 import { setOrm } from './domain.js';
+import { state } from './state.js';
 
 const mem: Record<string, string> = {};
 const registeredHooks: Array<{ hook: string; fn: () => void }> = [];
@@ -499,6 +500,59 @@ test('switching users during a pending save cannot write into another profile', 
   const clientPlanKey = Object.keys(mem).find((key) => key.startsWith(`user:${otherId}:plan:`))!;
   const clientPlan = JSON.parse(mem[clientPlanKey]!) as { exercises: Array<{ loggedSets: unknown[] }> };
   assert.equal(clientPlan.exercises[0]!.loggedSets.length, 2);
+});
+
+test('a failed legacy migration keeps the current profile loaded and can be retried', async () => {
+  const { profileRecordKeys } = await import('./storage.js');
+  const select = document.getElementById('profile-select') as HTMLSelectElement;
+  const otherId = select.value;
+
+  select.value = 'default';
+  select.dispatchEvent(new JSEvent('change'));
+  await flush();
+  const oldStore = {
+    exerciseIds: state.store.exercises.map((exercise) => exercise.id),
+    planIds: state.store.plans.map((plan) => plan.id),
+    splitIds: state.store.splits.map((split) => split.id),
+    unit: state.unit,
+  };
+  const oldWorkout = view('workout').textContent;
+
+  const legacyExercisePrefix = profileRecordKeys(otherId).legacyExercises;
+  assert.ok(legacyExercisePrefix);
+  mem[`${legacyExercisePrefix}legacy-migration`] = JSON.stringify({
+    id: 'legacy-migration',
+    name: 'Legacy migration',
+    muscleGroup: '',
+    overloadPct: 2.5,
+    repTarget: 8,
+    targetSets: 3,
+    startWeight: 40,
+  });
+
+  failNextPersist = true;
+  select.value = otherId;
+  select.dispatchEvent(new JSEvent('change'));
+  await flush();
+
+  assert.equal(select.value, 'default');
+  assert.equal(state.activeProfile, 'default');
+  assert.deepEqual({
+    exerciseIds: state.store.exercises.map((exercise) => exercise.id),
+    planIds: state.store.plans.map((plan) => plan.id),
+    splitIds: state.store.splits.map((split) => split.id),
+    unit: state.unit,
+  }, oldStore);
+  assert.equal(view('workout').textContent, oldWorkout);
+
+  select.value = otherId;
+  select.dispatchEvent(new JSEvent('change'));
+  await flush();
+
+  assert.equal(select.value, otherId);
+  assert.equal(state.activeProfile, otherId);
+  assert.ok(mem['ex:legacy-migration']);
+  assert.ok(state.store.exercises.some((exercise) => exercise.id === 'legacy-migration'));
 });
 
 test('deleting a workout requires confirmation and leaves other users untouched', async () => {

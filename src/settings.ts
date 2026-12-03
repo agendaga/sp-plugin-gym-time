@@ -186,10 +186,9 @@ function openManageUsersDialog(deps: SettingsDeps): void {
     }
     const profile: Profile = { id: newId(), name: trimmed };
     await saveProfile(profile);
-    state.profiles = [...state.profiles, profile];
+    await loadStore(profile.id);
     state.activeProfile = profile.id;
     state.selectedPlanId = null;
-    await loadStore(profile.id);
     closeDialog(dialog);
     deps.renderAll();
   };
@@ -223,10 +222,11 @@ function openManageUsersDialog(deps: SettingsDeps): void {
     });
     if (result !== 'Delete user') return;
     await deleteUserRecords(selected);
-    state.profiles = state.profiles.filter((item) => item.id !== selected);
     if (state.activeProfile === selected) {
-      state.activeProfile = DEFAULT_PROFILE;
       await loadStore(DEFAULT_PROFILE);
+      state.activeProfile = DEFAULT_PROFILE;
+    } else {
+      state.profiles = state.profiles.filter((item) => item.id !== selected);
     }
     closeDialog(dialog);
     deps.renderAll();
