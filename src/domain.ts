@@ -65,6 +65,23 @@ export interface WorkoutPlan {
   exercises: PlannedExercise[];
 }
 
+export interface Profile {
+  id: string;
+  name: string;
+}
+
+/** Named exercise group scoped to one profile; exercises stay shared. */
+export interface WorkoutSplit {
+  id: string;
+  name: string;
+  exerciseIds: string[];
+}
+
+/** Per-profile display unit. Canonical storage and progression stay kg. */
+export interface UserSettings {
+  unit: 'kg' | 'lb';
+}
+
 /** Performance record derived from one completed planned exercise. */
 export interface SessionRecord {
   planId: string;
@@ -164,6 +181,48 @@ function reqBoolean(o: Record<string, unknown>, key: string, what: string): bool
     throw new ParseError(`${what}: ${key} must be a boolean`);
   }
   return v;
+}
+
+export function parseProfile(raw: unknown): Profile {
+  const what = 'profile';
+  const o = assertObject(raw, what);
+  const id = reqString(o, 'id', what);
+  if (!/^[\w-]+$/.test(id)) {
+    throw new ParseError(`${what}: id must match [\\w-]+`);
+  }
+  return { id, name: reqString(o, 'name', what).trim() };
+}
+
+export function parseWorkoutSplit(raw: unknown): WorkoutSplit {
+  const what = 'workout split';
+  const o = assertObject(raw, what);
+  const id = reqString(o, 'id', what);
+  if (!/^[\w-]+$/.test(id)) {
+    throw new ParseError(`${what}: id must match [\\w-]+`);
+  }
+  const name = reqString(o, 'name', what).trim();
+  const exerciseIdsRaw = o['exerciseIds'];
+  if (!Array.isArray(exerciseIdsRaw)) {
+    throw new ParseError(`${what}: exerciseIds must be an array`);
+  }
+  const exerciseIds: string[] = [];
+  for (const item of exerciseIdsRaw) {
+    if (typeof item !== 'string' || !item.trim()) {
+      throw new ParseError(`${what}: exerciseIds entries must be non-empty strings`);
+    }
+    if (!exerciseIds.includes(item)) exerciseIds.push(item);
+  }
+  return { id, name, exerciseIds };
+}
+
+export function parseUserSettings(raw: unknown): UserSettings {
+  const what = 'user settings';
+  const o = assertObject(raw, what);
+  const unit = reqString(o, 'unit', what);
+  if (unit !== 'kg' && unit !== 'lb') {
+    throw new ParseError(`${what}: unit must be 'kg' or 'lb'`);
+  }
+  return { unit };
 }
 
 export function parseLoggedSet(raw: unknown, what = 'set'): LoggedSet {
@@ -288,6 +347,17 @@ export function parseWorkoutPlan(raw: unknown): WorkoutPlan {
 
 // --- completed-only derivation ------------------------------------------
 
+/** Highest-ORM set in the list, first on ties; null when the list is empty. */
+export function bestSetOf(sets: LoggedSet[]): LoggedSet | null {
+  let bestSet: LoggedSet | null = null;
+  for (const set of sets) {
+    if (!bestSet || setOrm(set) > setOrm(bestSet)) {
+      bestSet = set;
+    }
+  }
+  return bestSet;
+}
+
 /** Sessions derived from a plan. Incomplete planned exercises contribute nothing. */
 export function completedSessionsOfPlan(plan: WorkoutPlan): SessionRecord[] {
   return plan.exercises
@@ -317,14 +387,7 @@ export function assessProgress(
   plans: WorkoutPlan[],
 ): ProgressAssessment {
   const sessions = collectSessions(plans).filter((s) => s.exerciseId === exerciseId);
-  let bestSet: LoggedSet | null = null;
-  for (const s of sessions) {
-    for (const set of s.sets) {
-      if (!bestSet || setOrm(set) > setOrm(bestSet)) {
-        bestSet = set;
-      }
-    }
-  }
+  const bestSet = bestSetOf(sessions.flatMap((session) => session.sets));
   return { sessions, bestSet };
 }
 
