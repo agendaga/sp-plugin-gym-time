@@ -37,7 +37,7 @@ export function renderSettingsTab(section: HTMLElement, deps: SettingsDeps): voi
 
   section.append(el('h3', {}, 'Weight units'));
   section.append(el('p', { class: 'text-muted' },
-    'Weights are always stored and progressed in kilograms. Pounds convert the display and inputs; logged pound values are rounded back to the nearest 0.5 kg.'));
+    'Weights are always stored and progressed in kilograms. Pounds convert the display and inputs; logged pound values are rounded back to the nearest 0.05 kg.'));
   const units = el('fieldset', { class: 'stack', role: 'radiogroup', 'aria-label': 'Weight unit' });
   for (const value of ['kg', 'lb'] as const) {
     const radio = el('input', {

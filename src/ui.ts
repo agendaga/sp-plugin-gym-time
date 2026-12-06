@@ -17,7 +17,6 @@ import {
   nextTarget,
   parseExerciseDef,
   parseLoggedSet,
-  roundToHalf,
   sessionOrm,
   setOrm,
   type ExerciseDef,
@@ -92,11 +91,12 @@ async function refresh(): Promise<void> {
 /**
  * Weight display in the active profile's unit. Kilogram values pass through
  * (already 0.5-stepped or one-decimal ORM estimates); pounds convert and
- * round to one decimal. Suffix every label with the active unit.
+ * round to the nearest 0.5 lb. Suffix every label with the active unit.
  */
 function toDisplayWeight(kg: number): number {
-  const v = state.unit === 'lb' ? kg * LB_PER_KG : kg;
-  return Math.round(v * 10) / 10;
+  return state.unit === 'lb'
+    ? Math.round(kg * LB_PER_KG * 2) / 2
+    : Math.round(kg * 10) / 10;
 }
 
 function fmtWeight(kg: number): string {
@@ -105,11 +105,13 @@ function fmtWeight(kg: number): string {
 
 /**
  * Convert an entered display weight back to canonical kg at the input
- * boundary. Pounds round to the nearest 0.5 kg so internal increments and
- * progression stay unchanged; kilograms pass through as entered.
+ * boundary. Pounds snap to the nearest 0.05 kg; kilograms pass through as
+ * entered.
  */
 function fromDisplayWeight(value: number): number {
-  return state.unit === 'lb' ? roundToHalf(value / LB_PER_KG) : value;
+  return state.unit === 'lb'
+    ? Math.round((value / LB_PER_KG) * 20) / 20
+    : value;
 }
 
 /**
@@ -257,7 +259,7 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
   const weightInput = el('input', {
     type: 'number',
     min: '0',
-    step: state.unit === 'lb' ? '0.1' : '0.5',
+    step: '0.5',
     value: String(toDisplayWeight(planned.weight)),
     'aria-label': `Weight (${state.unit})`,
   });
@@ -608,7 +610,7 @@ async function openExerciseDialog(existing: ExerciseDef | undefined): Promise<vo
     id: `weight-${uid}`,
     type: 'number',
     min: '0',
-    step: state.unit === 'lb' ? '0.1' : '0.5',
+    step: '0.5',
     value: String(toDisplayWeight(existing?.startWeight ?? 40)),
     'aria-label': `Starting weight (${state.unit})`,
   });
@@ -624,7 +626,7 @@ async function openExerciseDialog(existing: ExerciseDef | undefined): Promise<vo
     field('Maximum target reps', targetRepMax, 'Increase load after this rep target is reached and completed.'),
     field('Sets per session', targetSets),
     field(`Starting weight (${state.unit})`, startWeight, state.unit === 'lb'
-      ? 'Entered in pounds; stored as kilograms (rounded to 0.5 kg).'
+      ? 'Entered in pounds; stored as kilograms (rounded to 0.05 kg).'
       : undefined),
   );
 

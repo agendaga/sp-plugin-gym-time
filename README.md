@@ -75,7 +75,7 @@ one-rep max (ORM).
   weight: set inputs, prescription lines, logged set chips, ORM estimates,
   best-set labels, the progress chart axes and points, exercise start weights
   and the generation preview. Pound input converts back to kilograms (rounded
-  to the nearest 0.5 kg) at each input boundary; kilogram storage and
+  to the nearest 0.05 kg) at each input boundary; kilogram storage and
   progression are unchanged. Switching units never rewrites workouts,
   exercises or history.
 - **Users** — switch profiles with the header selector and manage them from
@@ -169,9 +169,9 @@ data, and sync with it. Concurrent edits to the same exercise or workout on
 different devices may overwrite each other. Switch users with the header
 selector; the original user is selected when the plugin is reopened. Weight
 units are per profile: the display converts with `1 kg = 2.2046226218 lb`,
-pound values round to one decimal for display and to the nearest 0.5 kg when
-entered, and canonical storage, load targets and progression stay in
-kilograms regardless of the setting.
+pound values round to the nearest 0.5 lb for display and to the nearest
+0.05 kg when entered, and canonical storage, load targets and progression
+stay in kilograms regardless of the setting.
 
 ## Behavior details and tradeoffs
 
@@ -227,11 +227,11 @@ kilograms regardless of the setting.
   first open. Deleting every shared exercise re-seeds it on the next open.
 - **Units.** Kilograms are canonical everywhere: stored sets, plan targets,
   progression and ORM math. The unit setting is a display layer. Pound
-  displays round to one decimal and trim a trailing `.0`; pound inputs
+  displays round to the nearest 0.5 lb and trim a trailing `.0`; pound inputs
   (set weight, exercise start weight) convert back and snap to the nearest
-  0.5 kg so internal increments, load targets and chart data never drift.
+  0.05 kg so internal increments, load targets and chart data never drift.
   Kilogram input passes through unrounded. The number input step is 0.5 kg
-  or a practical 0.1 lb.
+  or 0.5 lb.
 - **Splits.** A split only references shared exercise ids; it never copies
   exercise definitions. Renaming or deleting a split never touches plans
   already generated from it. Generation with a split selected includes

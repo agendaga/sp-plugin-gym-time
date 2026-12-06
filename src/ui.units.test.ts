@@ -6,7 +6,7 @@ import { setOrm } from './domain.js';
 
 const { mem, registeredHooks, JSEvent, view, buttonsIn, lastDialog, submitDialog, flush, planRecords, openMenuAndGo } = await createSmokeHarness();
 const LB = 2.2046226218;
-const oneDecimal = (n: number): string => String(Math.round(n * 10) / 10);
+const halfPound = (n: number): string => String(Math.round(n * 2) / 2);
 
 buttonsIn(view('workout'), 'Generate next workout')[0]!.click();
 await submitDialog(lastDialog());
@@ -29,6 +29,13 @@ test('pounds convert the display and inputs while storage stays canonical kg', a
   registeredHooks[0]!.fn();
   await flush();
 
+  openMenuAndGo('exercises');
+  (view('exercises').querySelector('button[aria-label="Edit Back Squat"]') as HTMLButtonElement).click();
+  const kgExerciseDialog = lastDialog();
+  const kgStartWeightInput = kgExerciseDialog.querySelector('input[aria-label="Starting weight (kg)"]') as HTMLInputElement;
+  kgStartWeightInput.value = '45.5';
+  await submitDialog(kgExerciseDialog);
+
   openMenuAndGo('settings');
   const lbRadio = document.getElementById('unit-lb') as HTMLInputElement;
   lbRadio.checked = true;
@@ -36,9 +43,14 @@ test('pounds convert the display and inputs while storage stays canonical kg', a
   await flush();
   assert.equal(JSON.parse(mem['settings:default']!).unit, 'lb');
 
-  // Exercise listing shows the converted start weight (60 kg -> 132.3 lb).
+  // Exercise listing rounds 45.5 kg to 100.5 lb.
   openMenuAndGo('exercises');
-  assert.ok(view('exercises').textContent?.includes('start 132.3 lb'));
+  assert.ok(view('exercises').textContent?.includes('start 100.5 lb'));
+  (view('exercises').querySelector('button[aria-label="Edit Back Squat"]') as HTMLButtonElement).click();
+  const exerciseDialog = lastDialog();
+  const startWeightInput = exerciseDialog.querySelector('input[aria-label="Starting weight (lb)"]') as HTMLInputElement;
+  assert.equal(startWeightInput.step, '0.5');
+  buttonsIn(exerciseDialog, 'Cancel')[0]!.click();
 
   // The workout card converts the stored kg target and takes pound input.
   openMenuAndGo('workout');
@@ -46,27 +58,26 @@ test('pounds convert the display and inputs while storage stays canonical kg', a
     .find((c) => c.querySelector('h3')?.textContent === 'Back Squat') as HTMLElement;
   const weightInput = squatCard.querySelector('input[aria-label^="Weight"]') as HTMLInputElement;
   const storedKg = planRecords().map((p) => p.exercises.find((e) => e.exerciseId === 'squat')!.weight);
-  assert.ok(storedKg.some((w) => weightInput.value === oneDecimal(w * LB)));
-  assert.equal(weightInput.step, '0.1');
+  assert.ok(storedKg.some((w) => weightInput.value === halfPound(w * LB)));
+  assert.equal(weightInput.step, '0.5');
 
   weightInput.value = '100';
   buttonsIn(squatCard, 'Log set')[0]!.click();
   await flush();
-  // 100 lb = 45.36 kg, stored at the nearest 0.5 kg; nothing stores 100.
+  // Pound input snaps to 0.05 kg, while storage remains canonical kilograms.
   const allSets = planRecords().flatMap((p) => p.exercises.flatMap((e) => e.loggedSets));
-  assert.ok(allSets.some((s) => s.weight === 45.5));
+  assert.ok(allSets.some((s) => s.weight === 45.35));
   assert.ok(!allSets.some((s) => s.weight === 100));
-  // The chip label converts the canonical kg back to pounds.
+  // The logged chip converts canonical kg back to a half-pound display value.
   const freshCard = [...view('workout').querySelectorAll('.card')]
     .find((c) => c.querySelector('h3')?.textContent === 'Back Squat') as HTMLElement;
-  const chip = freshCard.querySelector('button[aria-label^="Remove set"]') as HTMLButtonElement;
-  assert.ok(chip.textContent?.includes('100.3 lb @ RIR'));
+  assert.ok(freshCard.textContent?.includes('100 lb @ RIR'));
 
   // Progress labels convert too: the completed 99×60 kg set in pounds.
   openMenuAndGo('progress');
   const progress = view('progress').textContent ?? '';
-  assert.ok(progress.includes(`Best estimated ORM: ${oneDecimal(bestOrmKg * LB)} lb`));
-  assert.ok(progress.includes('Best set: 99×132.3 lb @ RIR 2'));
+  assert.ok(progress.includes(`Best estimated ORM: ${halfPound(bestOrmKg * LB)} lb`));
+  assert.ok(progress.includes('Best set: 99×132.5 lb @ RIR 2'));
 
   // Switching back to kg leaves every stored weight untouched.
   const afterLbLog = JSON.stringify(planRecords());
@@ -84,8 +95,7 @@ test('pounds convert the display and inputs while storage stays canonical kg', a
   const kgInput = squatCardKg.querySelector('input[aria-label^="Weight"]') as HTMLInputElement;
   assert.equal(kgInput.step, '0.5');
   assert.ok(squatCardKg.textContent?.includes(' kg'));
-  const chipKg = squatCardKg.querySelector('button[aria-label^="Remove set"]') as HTMLButtonElement;
-  assert.ok(chipKg.textContent?.includes('45.5 kg @ RIR 1'));
+  assert.ok(squatCardKg.textContent?.includes('45.4 kg @ RIR'));
 
   delete mem['plan:lb-fixture'];
 });
