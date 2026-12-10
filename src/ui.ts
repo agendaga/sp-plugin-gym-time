@@ -272,6 +272,40 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
     'aria-label': 'RIR (reps in reserve)',
   });
 
+  // Live ORM preview for the values currently in the three inputs, so the
+  // user sees what the next log would score before logging it. Display
+  // only: it reuses the logging parse rules and never saves anything.
+  const ormPreview = el('span', { 'aria-live': 'polite' });
+  const updateOrmPreview = (): void => {
+    let orm: number | null = null;
+    if (
+      repsInput.value.trim() !== '' && weightInput.value.trim() !== '' &&
+      rirInput.value.trim() !== ''
+    ) {
+      try {
+        orm = setOrm(parseLoggedSet({
+          reps: Number(repsInput.value),
+          weight: fromDisplayWeight(Number(weightInput.value)),
+          rir: Number(rirInput.value),
+        }));
+      } catch {
+        // Unusable values (negative weight, out-of-range reps or RIR, …)
+        // keep the muted placeholder instead of a wrong estimate.
+      }
+    }
+    if (orm === null) {
+      ormPreview.className = 'text-muted text-sm';
+      ormPreview.textContent = 'Enter reps, weight and RIR';
+      return;
+    }
+    ormPreview.className = 'chip';
+    ormPreview.textContent = `≈ ${fmtWeight(orm)} ${state.unit} ORM`;
+  };
+  for (const input of [repsInput, weightInput, rirInput]) {
+    input.addEventListener('input', updateOrmPreview);
+  }
+  updateOrmPreview();
+
   const setsRow = el(
     'p',
     { class: 'text-muted' },
@@ -371,6 +405,7 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
       el('span', { class: 'text-muted' }, state.unit),
       rirInput,
       el('span', { class: 'text-muted' }, 'RIR'),
+      ormPreview,
       el('button', { class: 'btn-primary', onclick: () => void perform(logSet) }, 'Log set'),
     ),
     el(
