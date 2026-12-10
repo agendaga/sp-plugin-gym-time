@@ -97,8 +97,6 @@ export interface ProgressionTarget {
 
 export interface ProgressAssessment {
   sessions: SessionRecord[];
-  /** Highest-ORM set across all completed sessions. */
-  bestSet: LoggedSet | null;
 }
 
 export class ParseError extends Error {}
@@ -136,15 +134,28 @@ export function sessionOrm(sets: LoggedSet[]): number {
 }
 
 /**
- * Progression basis ORM for a session: the lowest ORM among its highest
- * `targetSets` sets, or the lowest set's ORM when fewer sets were logged.
- * 0 for a session without sets. This keeps the load target honest about
- * the volume actually required: a single strong set cannot raise it.
+ * The progression basis SET for a session: the lowest-ORM set among its
+ * highest `targetSets` sets (the lowest set's ORM when fewer sets were
+ * logged). null for a session without sets. This keeps the load target
+ * honest about the volume actually required: a single strong set cannot
+ * raise it.
+ */
+export function progressionBasisSet(
+  sets: LoggedSet[],
+  targetSets: number,
+): LoggedSet | null {
+  if (sets.length === 0) return null;
+  const byOrmDesc = [...sets].sort((a, b) => setOrm(b) - setOrm(a));
+  return byOrmDesc[Math.min(targetSets, byOrmDesc.length) - 1] ?? null;
+}
+
+/**
+ * Progression basis ORM for a session: the ORM of its progression basis
+ * set (see progressionBasisSet). 0 for a session without sets.
  */
 export function progressionOrm(sets: LoggedSet[], targetSets: number): number {
-  if (sets.length === 0) return 0;
-  const orms = sets.map(setOrm).sort((a, b) => b - a);
-  return orms[Math.min(targetSets, orms.length) - 1] ?? 0;
+  const basis = progressionBasisSet(sets, targetSets);
+  return basis ? setOrm(basis) : 0;
 }
 
 /**
@@ -359,17 +370,6 @@ export function parseWorkoutPlan(raw: unknown): WorkoutPlan {
 
 // --- completed-only derivation ------------------------------------------
 
-/** Highest-ORM set in the list, first on ties; null when the list is empty. */
-export function bestSetOf(sets: LoggedSet[]): LoggedSet | null {
-  let bestSet: LoggedSet | null = null;
-  for (const set of sets) {
-    if (!bestSet || setOrm(set) > setOrm(bestSet)) {
-      bestSet = set;
-    }
-  }
-  return bestSet;
-}
-
 /** Sessions derived from a plan. Incomplete planned exercises contribute nothing. */
 export function completedSessionsOfPlan(plan: WorkoutPlan): SessionRecord[] {
   return plan.exercises
@@ -399,8 +399,7 @@ export function assessProgress(
   plans: WorkoutPlan[],
 ): ProgressAssessment {
   const sessions = collectSessions(plans).filter((s) => s.exerciseId === exerciseId);
-  const bestSet = bestSetOf(sessions.flatMap((session) => session.sets));
-  return { sessions, bestSet };
+  return { sessions };
 }
 
 // --- progression ---------------------------------------------------------

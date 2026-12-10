@@ -42,17 +42,19 @@ one-rep max (ORM).
 - **Per-exercise overload and rep ranges** — every exercise definition carries
   its own overload percent, minimum and maximum target reps, set count and
   starting weight, editable any time. Custom exercises can be added and deleted.
-- **ORM trend graph** — the Progress tab plots each exercise's estimated
-  session ORM (its highest-ORM set per completed session) over time in a
-  dependency-free SVG line chart, oldest to newest, with readable dates and
-  ORM labels. It scales from zero or one completed session without a broken
-  axis, and its points come only from completed plan exercises and their
-  logged sets.
-- **Best-set chips** — the Workout and Exercises tabs show a chip with the
-  exercise's best set from its most recent completed session: its reps, weight
-  and estimated ORM (`99×60 kg · 95.2 kg ORM`). It is the highest-ORM set of
-  that session, across all plans; an exercise with no completed sets shows
-  *No completed sets*.
+- **ORM trend graph** — the Progress tab plots each exercise's progression
+  basis ORM (the load-progression input: the lowest ORM among the session's
+  highest-ORM sets) per completed session over time in a dependency-free SVG
+  line chart, oldest to newest, with readable dates and ORM labels. It scales
+  from zero or one completed session without a broken axis, and its points
+  come only from completed plan exercises and their logged sets.
+- **Progression-set chips** — the Workout and Exercises tabs show a chip with
+  the exercise's progression basis set from its most recent completed
+  session: its reps, weight and estimated ORM
+  (`Progression set: 1×130 kg · 130 kg ORM`). It is the lowest-ORM set among
+  the session's highest-ORM target sets (the lowest set's ORM when fewer
+  sets were logged) — the same ORM the next workout's load target builds on.
+  An exercise with no completed sets shows *No completed sets*.
 - **Completed-only accounting** — progress views and next-workout generation
   use only planned exercises marked complete and their explicitly logged sets.
   Planned targets and incomplete work are never counted as performance.
@@ -78,10 +80,10 @@ one-rep max (ORM).
 - **kg/lb units per user** — weights are always stored and progressed in
   canonical kilograms. The per-user unit setting converts every displayed
   weight: set inputs, prescription lines, logged set chips, ORM estimates,
-  best-set labels, the progress chart axes and points, exercise start weights
-  and the generation preview. Pound input converts back to kilograms (rounded
-  to the nearest 0.05 kg) at each input boundary; kilogram storage and
-  progression are unchanged. Switching units never rewrites workouts,
+  progression-set labels, the progress chart axes and points, exercise start
+  weights and the generation preview. Pound input converts back to kilograms
+  (rounded to the nearest 0.05 kg) at each input boundary; kilogram storage
+  and progression are unchanged. Switching units never rewrites workouts,
   exercises or history.
 - **Users** — switch profiles with the header selector and manage them from
   **Settings → Manage users**. Workouts, splits, unit settings and progress
@@ -126,8 +128,8 @@ Layout:
 - `src/index.template.html` — HTML shell and the little custom CSS; all CSS
   and JS is inlined into the shipped `index.html` by the build.
 - `src/domain.test.ts` — behavioral tests: RIR parsing and boundaries, ORM
-  formulas, ORM-based load targets, rep-range progression, best-set selection,
-  completed-only assessment, and parse validation.
+  formulas, ORM-based load targets, rep-range progression, progression basis
+  selection, completed-only assessment, and parse validation.
 - `src/storage.test.ts` — profile-scoped key grammar and deletion membership.
 - `src/ui.smoke.test.ts` — runs the compiled UI in jsdom against a stub
   PluginAPI and drives boot → add exercise → generate → log (with RIR) →
@@ -216,24 +218,25 @@ stay in kilograms regardless of the setting.
   `targetSets` logged sets whose minimum reps reach the current target.
 - **ORM formula.** Lombardi `weight × (reps + rir)^0.10` at every rep count
   ([source](https://www.vcalc.com/wiki/lombardi-one-1-rep-maximum)). A
-  session's ORM is its highest-ORM set (the trend chart plots it; load
-  progression instead uses the lowest ORM among the session's highest-ORM
-  sets, one per configured set). Derived only from completed logged
-  sets; never persisted.
-- **Best-set chip.** The Workout and Exercises tabs show the highest-ORM set
-  of the most recent completed session, across all plans, as
-  `reps × weight · ORM` in the display unit. It is a plain summary of
-  completed work — no verdict, no comparison against earlier sessions; the
-  Progress tab shows the per-exercise ORM trend graph instead. An exercise
-  with no completed sets shows *No completed sets*.
-- **ORM trend graph.** One point per completed session at its session ORM
-  (the highest-ORM set), plotted oldest to newest in a dependency-free SVG
-  line chart with per-point date and ORM labels (a `<title>` tooltip per
-  point, date labels under the first and last points and, with six or fewer
-  sessions, under every point). A single completed session renders as one
-  centered point on a padded scale; an exercise with none shows a prompt
-  instead of a chart. Points derive only from completed plan exercises and
-  their logged sets; nothing about the chart is persisted.
+  session's ORM is its highest-ORM set; load progression and the trend chart
+  instead use the progression basis: the lowest ORM among the session's
+  highest-ORM sets, one per configured set (the lowest set's ORM when fewer
+  were logged). Derived only from completed logged sets; never persisted.
+- **Progression-set chip.** The Workout and Exercises tabs show the
+  progression basis set of the most recent completed session, across all
+  plans, as `Progression set: reps × weight · ORM` in the display unit. It
+  is the set whose ORM the next workout's load target builds on — a summary
+  of the progression basis, not a verdict or a comparison against earlier
+  sessions; the Progress tab shows the per-exercise trend graph instead. An
+  exercise with no completed sets shows *No completed sets*.
+- **ORM trend graph.** One point per completed session at its progression
+  basis ORM, plotted oldest to newest in a dependency-free SVG line chart
+  with per-point date and ORM labels (a `<title>` tooltip per point, date
+  labels under the first and last points and, with six or fewer sessions,
+  under every point). A single completed session renders as one centered
+  point on a padded scale; an exercise with none shows a prompt instead of a
+  chart. Points derive only from completed plan exercises and their logged
+  sets; nothing about the chart is persisted.
 - **Seeding.** Six default exercises are written to shared exercise storage on
   first open. Deleting every shared exercise re-seeds it on the next open.
 - **Units.** Kilograms are canonical everywhere: stored sets, plan targets,

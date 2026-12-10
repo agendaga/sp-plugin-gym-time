@@ -13,7 +13,8 @@ await submitDialog(lastDialog());
 
 test('pounds convert the display and inputs while storage stays canonical kg', async () => {
   const bestOrmKg = setOrm({ reps: 99, weight: 60, rir: 2 });
-  // A completed session to give the progress view a best set (60 kg stored).
+  // A completed session to give the progress view a progression basis set
+  // (60 kg stored).
   mem['plan:lb-fixture'] = JSON.stringify({
     id: 'lb-fixture',
     day: '2026-11-20',
@@ -73,11 +74,13 @@ test('pounds convert the display and inputs while storage stays canonical kg', a
     .find((c) => c.querySelector('h3')?.textContent === 'Back Squat') as HTMLElement;
   assert.ok(freshCard.textContent?.includes('100 lb @ RIR'));
 
-  // Progress labels convert too: the completed 99×60 kg set in pounds.
+  // Progress labels convert too: the completed 99×60 kg set in pounds. With
+  // one logged set against targetSets 3, that set is its own progression
+  // basis, so the basis ORM equals the set's ORM.
   openMenuAndGo('progress');
   const progress = view('progress').textContent ?? '';
-  assert.ok(progress.includes(`Best estimated ORM: ${halfPound(bestOrmKg * LB)} lb`));
-  assert.ok(progress.includes('Best set: 99×132.5 lb @ RIR 2'));
+  assert.ok(progress.includes(`Progression basis ORM: ${halfPound(bestOrmKg * LB)} lb`));
+  assert.ok(progress.includes('Progression set: 99×132.5 lb @ RIR 2'));
 
   // Switching back to kg leaves every stored weight untouched.
   const afterLbLog = JSON.stringify(planRecords());

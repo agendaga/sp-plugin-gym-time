@@ -114,7 +114,8 @@ test('a logged set chip shows its calculated ORM with a kg label', () => {
 });
 
 test('marking an exercise complete puts it in the progress view', async () => {
-  // Log a weaker second set first, so the session's best set is not its last.
+  // Log a weaker second set first, so the session's progression basis set is
+  // not its strongest.
   buttonsIn(view('workout').querySelector('.card') as HTMLElement, 'Log set')[0]!.click();
   await flush();
   const before = JSON.stringify(planRecords());
@@ -124,21 +125,21 @@ test('marking an exercise complete puts it in the progress view', async () => {
   const firstCard = view('workout').querySelector('.card') as HTMLElement;
   assert.ok(firstCard.textContent?.includes('Complete'));
   assert.ok(firstCard.textContent?.includes('8×60 kg @ RIR 1'));
-  // The card's top-right chip shows the session's best set (highest ORM), not
-  // the weaker set logged last: 99 reps at 60 kg with RIR 2 scores
-  // 60·101^0.10 ≈ 95.2 kg versus 60·9^0.10 ≈ 74.7 kg for 8 reps.
+  // The card's top-right chip shows the session's progression basis set. The
+  // session has 2 of the 3 target sets, so the basis is its lowest-ORM set:
+  // 60·9^0.10 ≈ 74.7 kg for 8 reps, not the stronger 99-rep set (95.2 kg).
   const headerChip = firstCard.querySelector('h3')!.nextElementSibling as HTMLElement;
   assert.ok(headerChip.classList.contains('chip'));
-  assert.ok(headerChip.textContent?.includes('99×60 kg · 95.2 kg ORM'));
-  assert.ok(!headerChip.textContent?.includes('8×60'));
+  assert.ok(headerChip.textContent?.includes('Progression set: 8×60 kg · 74.7 kg ORM'));
+  assert.ok(!headerChip.textContent?.includes('99×60'));
 
   const progress = view('progress');
-  // The completed back-squat session's best set is 99 reps at 60 kg with RIR 2.
-  // Lombardi (reps > 10): 60·(99+2)^0.10 ≈ 95.2 kg.
+  // The completed back-squat session's progression basis is its lowest-ORM
+  // set, 8 reps at 60 kg with RIR 1: 60·9^0.10 ≈ 74.7 kg.
   assert.ok(progress.textContent?.includes('Completed sessions: 1'));
-  assert.ok(progress.textContent?.includes('Best estimated ORM: 95.2 kg'));
+  assert.ok(progress.textContent?.includes('Progression basis ORM: 74.7 kg'));
   assert.ok(progress.textContent?.includes('Last session ORM: 95.2 kg'));
-  assert.ok(progress.textContent?.includes('Best set: 99×60 kg @ RIR 2'));
+  assert.ok(progress.textContent?.includes('Progression set: 8×60 kg @ RIR 1'));
   assert.ok(!progress.textContent?.includes('Total volume'));
   // Every other exercise still shows zero completed sessions.
   assert.equal(progress.textContent?.split('Completed sessions: 0').length, 7); // 6 remaining exercises
@@ -162,7 +163,10 @@ test('the progress graph shows session ORM and skips incomplete work', () => {
   // One completed session so far: a single centered point, no broken scale.
   const dots = squat.querySelectorAll('circle[data-orm]');
   assert.equal(dots.length, 1);
-  assert.equal(dots[0]!.getAttribute('data-orm'), '95.2');
+  // The point is the session's progression basis, its lowest-ORM set
+  // (74.7 kg), not its strongest set (95.2 kg): 2 logged sets is fewer than
+  // the 3 target sets.
+  assert.equal(dots[0]!.getAttribute('data-orm'), '74.7');
   assert.equal(dots[0]!.getAttribute('data-day'), '2026-11-22');
   assert.match(squat.querySelector('svg')!.getAttribute('aria-label')!, /1 completed session/);
 
@@ -203,7 +207,7 @@ test('history opens older workouts for date and set edits', async () => {
   chip.click();
   await flush();
   assert.equal(planRecords()[0]!.exercises[0]!.loggedSets.length, 1);
-  assert.ok(!view('progress').textContent?.includes('Best set: 99×60 kg @ RIR 2'));
+  assert.ok(!view('progress').textContent?.includes('99×60 kg @ RIR 2'));
   const updatedCard = view('workout').querySelector('.card') as HTMLElement;
   buttonsIn(updatedCard, 'Log set')[0]!.click();
   await flush();
@@ -276,6 +280,53 @@ test('the ORM trend chart plots completed sessions chronologically', async () =>
 
   delete mem['plan:graph-1'];
   delete mem['plan:graph-2'];
+  registeredHooks[0]!.fn();
+  await flush();
+});
+
+test('the exercises chip and chart point use the progression basis set', async () => {
+  // Five one-rep sets at RIR 0 make each set's ORM its weight exactly, so
+  // the top 3 of ORM 85, 85, 140, 140, 130 take the basis from the 130 set.
+  mem['plan:basis-1'] = JSON.stringify({
+    id: 'basis-1',
+    day: '2027-01-01',
+    exercises: [{
+      exerciseId: 'squat',
+      targetReps: 8,
+      targetSets: 3,
+      weight: 60,
+      loggedSets: [
+        { reps: 1, weight: 85, rir: 0 },
+        { reps: 1, weight: 85, rir: 0 },
+        { reps: 1, weight: 140, rir: 0 },
+        { reps: 1, weight: 140, rir: 0 },
+        { reps: 1, weight: 130, rir: 0 },
+      ],
+      isComplete: true,
+    }],
+  });
+  registeredHooks[0]!.fn();
+  await flush();
+
+  // The Exercises tab chip features the 130 kg basis set with its own reps
+  // and weight, not the session's stronger sets.
+  openMenuAndGo('exercises');
+  const squatItem = [...view('exercises').querySelectorAll('.list-item')]
+    .find((li) => li.querySelector('strong')?.textContent === 'Back Squat') as HTMLElement;
+  const chip = squatItem.querySelector('.chip') as HTMLElement;
+  assert.ok(chip.textContent?.includes('Progression set: 1×130 kg · 130 kg ORM'));
+  assert.ok(!chip.textContent?.includes('140'));
+
+  // The chart's newest point is that session's progression basis ORM.
+  openMenuAndGo('progress');
+  const cards = [...view('progress').querySelectorAll('.card')] as HTMLElement[];
+  const squat = cards.find((c) => c.querySelector('h3')?.textContent === 'Back Squat')!;
+  const dots = [...squat.querySelectorAll('circle[data-day]')];
+  const lastDot = dots[dots.length - 1]!;
+  assert.equal(lastDot.getAttribute('data-day'), '2027-01-01');
+  assert.equal(lastDot.getAttribute('data-orm'), '130');
+
+  delete mem['plan:basis-1'];
   registeredHooks[0]!.fn();
   await flush();
 });

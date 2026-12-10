@@ -1,4 +1,4 @@
-import { sessionOrm, type SessionRecord } from './domain.js';
+import { progressionOrm, type SessionRecord } from './domain.js';
 import { el } from './dom.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -19,10 +19,11 @@ function svgEl(
 
 export function ormTrendChart(
   sessions: SessionRecord[],
+  targetSets: number,
   formatWeight: (kg: number) => string,
   unit: 'kg' | 'lb',
 ): HTMLElement | null {
-  const points = sessions.map((s) => ({ day: s.day, orm: sessionOrm(s.sets) }));
+  const points = sessions.map((s) => ({ day: s.day, orm: progressionOrm(s.sets, targetSets) }));
   if (points.length === 0) return null;
 
   const width = 320;
@@ -52,11 +53,11 @@ export function ormTrendChart(
     viewBox: `0 0 ${width} ${height}`,
     role: 'img',
     'aria-label':
-      `Estimated session ORM over ${points.length} completed ` +
+      `Progression basis ORM over ${points.length} completed ` +
       `${points.length === 1 ? 'session' : 'sessions'}, ${first.day} to ${last.day}`,
     style: 'width:100%;height:auto',
   });
-  svg.append(svgEl('title', {}, 'Estimated session ORM per completed workout, oldest to newest'));
+  svg.append(svgEl('title', {}, 'Progression basis ORM per completed workout, oldest to newest'));
 
   if (points.length > 1) {
     svg.append(svgEl('polyline', {
@@ -83,7 +84,7 @@ export function ormTrendChart(
       cx: px, cy: py, r: 2.5, fill: 'currentColor',
       'data-day': p.day, 'data-orm': formatWeight(p.orm),
     });
-    dot.append(svgEl('title', {}, `${p.day}: ${formatWeight(p.orm)} ${unit} ORM`));
+    dot.append(svgEl('title', {}, `${p.day}: ${formatWeight(p.orm)} ${unit} progression basis ORM`));
     svg.append(dot);
     svg.append(svgEl('text', {
       x: px, y: py - 5, 'font-size': 9, 'text-anchor': 'middle', fill: 'currentColor',
@@ -98,6 +99,6 @@ export function ormTrendChart(
   return el('figure', { class: 'orm-trend' },
     svg,
     el('figcaption', { class: 'text-muted text-sm' },
-      'Estimated one-rep max (ORM) per completed session, oldest to newest.'),
+      'Progression basis ORM per completed session (the load-progression input), oldest to newest.'),
   );
 }

@@ -10,13 +10,13 @@ import {
   RIR_MAX,
   ParseError,
   assessProgress,
-  bestSetOf,
   estimateOrm,
   generatePlan,
   newId,
   nextTarget,
   parseExerciseDef,
   parseLoggedSet,
+  progressionBasisSet,
   sessionOrm,
   setOrm,
   type ExerciseDef,
@@ -115,20 +115,25 @@ function fromDisplayWeight(value: number): number {
 }
 
 /**
- * Best set of the most recent completed session for one exercise, across all
- * plans: the highest-ORM set, shown with its reps, weight and ORM.
+ * Progression basis set of the most recent completed session for one
+ * exercise, across all plans: the lowest-ORM set among the session's
+ * highest-ORM target sets (the lowest set's ORM when fewer sets were
+ * logged). The same ORM the next-workout load target builds on.
  */
-function bestSetChip(exerciseId: string): HTMLElement {
+function progressionSetChip(exerciseId: string, targetSets: number): HTMLElement {
   const sessions = assessProgress(exerciseId, state.store.plans).sessions;
   const lastSession = sessions[sessions.length - 1];
-  const bestSet = bestSetOf(lastSession?.sets ?? []);
-  if (!bestSet) {
+  const basisSet = progressionBasisSet(lastSession?.sets ?? [], targetSets);
+  if (!basisSet) {
     return el('span', { class: 'chip text-muted' }, 'No completed sets');
   }
   return el(
     'span',
-    { class: 'chip' },
-    `${bestSet.reps}×${fmtWeight(bestSet.weight)} ${state.unit} · ${fmtWeight(setOrm(bestSet))} ${state.unit} ORM`,
+    {
+      class: 'chip',
+      title: 'The set whose ORM anchors the next workout\u2019s load target',
+    },
+    `Progression set: ${basisSet.reps}×${fmtWeight(basisSet.weight)} ${state.unit} · ${fmtWeight(setOrm(basisSet))} ${state.unit} ORM`,
   );
 }
 
@@ -393,7 +398,7 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
   return el(
     'div',
     { class: 'card stack' },
-    el('div', { class: 'row' }, el('h3', { class: 'grow' }, name), bestSetChip(planned.exerciseId)),
+    el('div', { class: 'row' }, el('h3', { class: 'grow' }, name), progressionSetChip(planned.exerciseId, planned.targetSets)),
     setsRow,
     loggedRow,
     el(
@@ -541,7 +546,7 @@ async function openGenerateDialog(): Promise<void> {
 
   dialog.append(el('div', { class: 'stack' },
     el('h2', {}, 'Generate next workout'),
-    el('p', { class: 'text-muted' }, 'Targets come from your recent completed sessions: reps advance within each exercise range, and the next load follows your best set\u2019s estimated one-rep max (ORM) plus the exercise\u2019s overload percent.'),
+    el('p', { class: 'text-muted' }, 'Targets come from your recent completed sessions: reps advance within each exercise range, and the next load follows the latest session\u2019s progression basis ORM plus the exercise\u2019s overload percent.'),
     dialogForm(dialog, el('div', { class: 'stack' }, field('Workout split', splitSelect), preview), 'Generate', () => void perform(generate)),
   ));
   showDialog(dialog);
@@ -574,7 +579,7 @@ function renderExercisesTab(section: HTMLElement): void {
             { class: 'text-muted text-sm' },
             `${def.muscleGroup || 'No muscle group'} · +${def.overloadPct}% · ${def.targetRepMin}-${def.targetRepMax} reps × ${def.targetSets} sets · start ${fmtWeight(def.startWeight)} ${state.unit}`,
           ),
-          bestSetChip(def.id),
+          progressionSetChip(def.id, def.targetSets),
         ),
         el('button', { class: 'btn-icon', 'aria-label': `Edit ${def.name}`, onclick: () => void openExerciseDialog(def) }, icon('edit')),
         el(
@@ -722,9 +727,10 @@ function renderProgressTab(section: HTMLElement): void {
   for (const def of [...state.store.exercises].sort((a, b) => a.name.localeCompare(b.name))) {
     const a = assessProgress(def.id, state.store.plans);
     const last = a.sessions[a.sessions.length - 1];
-    const bestOrm = a.bestSet ? setOrm(a.bestSet) : 0;
+    const basisSet = progressionBasisSet(last?.sets ?? [], def.targetSets);
+    const basisOrm = basisSet ? setOrm(basisSet) : 0;
     const lastOrm = last ? sessionOrm(last.sets) : 0;
-    const chart = ormTrendChart(a.sessions, fmtWeight, state.unit);
+    const chart = ormTrendChart(a.sessions, def.targetSets, fmtWeight, state.unit);
     section.append(
       el(
         'div',
@@ -736,9 +742,9 @@ function renderProgressTab(section: HTMLElement): void {
           { class: 'text-muted' },
           'No completed sessions yet. The ORM trend appears here once a workout with logged sets is marked complete.',
         ),
-        el('p', {}, `Best estimated ORM: ${bestOrm > 0 ? `${fmtWeight(bestOrm)} ${state.unit}` : '—'}`),
+        el('p', {}, `Progression basis ORM: ${basisOrm > 0 ? `${fmtWeight(basisOrm)} ${state.unit}` : '—'}`),
         el('p', {}, `Last session ORM: ${last ? `${fmtWeight(lastOrm)} ${state.unit}` : '—'}`),
-        el('p', {}, `Best set: ${a.bestSet ? `${a.bestSet.reps}×${fmtWeight(a.bestSet.weight)} ${state.unit} @ RIR ${a.bestSet.rir}` : '—'}`),
+        el('p', {}, `Progression set: ${basisSet ? `${basisSet.reps}×${fmtWeight(basisSet.weight)} ${state.unit} @ RIR ${basisSet.rir}` : '—'}`),
         el('p', { class: 'text-muted' }, `Last completed: ${last ? last.day : '—'}`),
       ),
     );

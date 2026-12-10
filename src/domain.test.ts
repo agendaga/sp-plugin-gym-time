@@ -5,7 +5,6 @@ import {
   DEFAULT_RIR,
   ParseError,
   assessProgress,
-  bestSetOf,
   completedSessionsOfPlan,
   generatePlan,
   nextTarget,
@@ -15,6 +14,7 @@ import {
   parseUserSettings,
   parseWorkoutSplit,
   parseWorkoutPlan,
+  progressionBasisSet,
   progressionOrm,
   sessionOrm,
   setOrm,
@@ -198,21 +198,25 @@ test('progressionOrm is the lowest ORM among the highest targetSets sets', () =>
   assert.equal(progressionOrm([], 3), 0);
 });
 
-test('bestSetOf returns null for empty input', () => {
-  assert.equal(bestSetOf([]), null);
-});
-
-test('bestSetOf picks the highest-ORM set across a mixed list', () => {
-  const low: LoggedSet = { reps: 5, weight: 80, rir: 3 };
-  const high: LoggedSet = { reps: 8, weight: 100, rir: 1 };
-  const sets: LoggedSet[] = [low, { reps: 10, weight: 60, rir: 0 }, high];
-  assert.equal(bestSetOf(sets), high);
-});
-
-test('bestSetOf keeps the first set on a tie', () => {
-  const first: LoggedSet = { reps: 9, weight: 65, rir: 1 };
-  const tied: LoggedSet = { reps: 10, weight: 65, rir: 0 };
-  assert.equal(bestSetOf([first, tied]), first);
+test('progressionBasisSet is the set whose ORM is the progression basis', () => {
+  // One-rep sets at RIR 0 make setOrm equal the weight exactly, so the
+  // worked example reads directly: over ORM 85, 85, 140, 140, 130 with
+  // targetSets 3, the basis is the 130 set, with its own reps and weight.
+  const sets: LoggedSet[] = [
+    { reps: 1, weight: 85, rir: 0 },
+    { reps: 1, weight: 85, rir: 0 },
+    { reps: 1, weight: 140, rir: 0 },
+    { reps: 1, weight: 140, rir: 0 },
+    { reps: 1, weight: 130, rir: 0 },
+  ];
+  assert.deepEqual(progressionBasisSet(sets, 3), { reps: 1, weight: 130, rir: 0 });
+  // One basis set is simply the highest-ORM set.
+  assert.deepEqual(progressionBasisSet(sets, 1), { reps: 1, weight: 140, rir: 0 });
+  // Fewer sets than targetSets: the lowest-ORM set is the basis.
+  assert.deepEqual(progressionBasisSet([sets[0]!, sets[2]!], 3), { reps: 1, weight: 85, rir: 0 });
+  assert.equal(progressionBasisSet([], 3), null);
+  // The ORM and its set cannot drift: progressionOrm derives from the set.
+  assert.equal(progressionOrm(sets, 3), setOrm(progressionBasisSet(sets, 3)!));
 });
 
 test('weightForOrm inverts the Lombardi estimator at default RIR', () => {
@@ -276,7 +280,7 @@ test('completed-only assessment ignores incomplete plans', () => {
   assert.equal(assessProgress('bench-press', [plan]).sessions.length, 0);
 });
 
-test('best set and ORM come from completed sessions only', () => {
+test('the progression basis set comes from completed sessions only', () => {
   const done: WorkoutPlan = {
     id: 'p1',
     day: '2026-11-20',
@@ -303,8 +307,11 @@ test('best set and ORM come from completed sessions only', () => {
   };
   const a = assessProgress('bench-press', [done, incomplete]);
   assert.equal(a.sessions.length, 1);
-  assert.equal(a.bestSet, done.exercises[0]!.loggedSets[0]!);
-  assert.equal(setOrm(a.bestSet!), 50 * Math.pow(9, 0.10));
+  // One logged set against targetSets 3: that set is its own basis.
+  assert.deepEqual(
+    progressionBasisSet(a.sessions[0]!.sets, 3),
+    done.exercises[0]!.loggedSets[0]!,
+  );
 });
 
 test('generatePlan uses range targets and base weight without sessions', () => {
