@@ -25,15 +25,18 @@ one-rep max (ORM).
   adds one rep toward that exercise's configured maximum. After the maximum
   is reached and completed again, reps reset to the configured minimum.
 - **ORM-based load targets** — after every completed workout the next load
-  target is that workout's best set's ORM multiplied by the exercise's
-  overload percent, inverted for the next target reps (assuming RIR 1) and
-  rounded to the nearest 0.5 kg. The same Lombardi curve applies at every rep
-  count. One extra effective rep changes its estimate by about 1%, so it
-  offsets much, but not all, of the 2.5% overload: a 50 kg target advances to
-  50.5 kg while reps increase. Resetting to the minimum reps produces a larger
-  load increase. The overload percent applies even when a failed workout keeps
-  the same reps, because the overload target is per completed workout. The
-  first workout uses the exercise's start weight.
+  target is derived from that workout's progression basis: the lowest ORM
+  among its highest-ORM sets, one per configured set (the exercise's
+  targetSets), or the lowest set's ORM when fewer sets were logged. The
+  basis is multiplied by the exercise's overload percent, inverted for the
+  next target reps (assuming RIR 1) and rounded to the nearest 0.5 kg. The
+  same Lombardi curve applies at every rep count. One extra effective rep
+  changes its estimate by about 1%, so it offsets much, but not all, of the
+  2.5% overload: a session whose logged sets all sit at a 50 kg target
+  advances to 50.5 kg while reps increase. Resetting to the minimum reps
+  produces a larger load increase. The overload percent applies even when a
+  failed workout keeps the same reps, because the overload target is per
+  completed workout. The first workout uses the exercise's start weight.
 - **Per-exercise overload and rep ranges** — every exercise definition carries
   its own overload percent, minimum and maximum target reps, set count and
   starting weight, editable any time. Custom exercises can be added and deleted.
@@ -181,9 +184,13 @@ stay in kilograms regardless of the setting.
   target. Success below `targetRepMax` adds one rep. Success at
   `targetRepMax` resets reps to `targetRepMin`. Failure holds the reps.
 - **Load targets.** After every completed workout, the next planned weight is
-  computed from that workout's best set: `targetOrm = setOrm(bestSet) ×
-  (1 + overloadPct / 100)`, then the estimator matching the next target reps
-  is inverted at RIR 1 and the result is rounded to the nearest 0.5 kg.
+  computed from that workout's progression basis: the lowest ORM among its
+  highest-ORM sets, one per configured set (`targetSets`), or the lowest
+  set's ORM when fewer sets were logged. `targetOrm = progressionOrm(sets,
+  targetSets) × (1 + overloadPct / 100)`, then the estimator matching the
+  next target reps is inverted at RIR 1 and the result is rounded to the
+  nearest 0.5 kg. A single exceptional set cannot raise the target on its
+  own; the whole required volume has to back it.
   - Lombardi is used continuously at every rep count. One additional
     effective rep changes the estimate by about 1%, so a 2.5% overload still
     causes a small load increase while reps advance. Resetting to the minimum
@@ -192,9 +199,9 @@ stay in kilograms regardless of the setting.
   - The explicit percentage increase is kept even when a failed workout
     leaves the next target reps unchanged: the overload target is per
     completed workout.
-  - The next target follows the latest completed workout's ORM directly.
-    If estimated ORM falls, the prescribed weight can drop while still
-    targeting the configured percentage increase. A first workout uses
+  - The next target follows the latest completed workout's progression basis
+    directly. If estimated ORM falls, the prescribed weight can drop while
+    still targeting the configured percentage increase. A first workout uses
     `startWeight`.
   - The prescribed load is a rounded estimate; the ORM actually achieved at
     it can differ because the RIR performed on the day is not known in
@@ -207,7 +214,9 @@ stay in kilograms regardless of the setting.
   `targetSets` logged sets whose minimum reps reach the current target.
 - **ORM formula.** Lombardi `weight × (reps + rir)^0.10` at every rep count
   ([source](https://www.vcalc.com/wiki/lombardi-one-1-rep-maximum)). A
-  session's ORM is its highest-ORM set. Derived only from completed logged
+  session's ORM is its highest-ORM set (the trend chart plots it; load
+  progression instead uses the lowest ORM among the session's highest-ORM
+  sets, one per configured set). Derived only from completed logged
   sets; never persisted.
 - **Best-set chip.** The Workout and Exercises tabs show the highest-ORM set
   of the most recent completed session, across all plans, as

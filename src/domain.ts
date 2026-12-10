@@ -136,6 +136,18 @@ export function sessionOrm(sets: LoggedSet[]): number {
 }
 
 /**
+ * Progression basis ORM for a session: the lowest ORM among its highest
+ * `targetSets` sets, or the lowest set's ORM when fewer sets were logged.
+ * 0 for a session without sets. This keeps the load target honest about
+ * the volume actually required: a single strong set cannot raise it.
+ */
+export function progressionOrm(sets: LoggedSet[], targetSets: number): number {
+  if (sets.length === 0) return 0;
+  const orms = sets.map(setOrm).sort((a, b) => b - a);
+  return orms[Math.min(targetSets, orms.length) - 1] ?? 0;
+}
+
+/**
  * Load (kg) estimated to achieve `orm` at `reps` reps assuming DEFAULT_RIR:
  * the matching estimator inverted, then rounded to the nearest 0.5 kg.
  * Because the prescribed load is rounded, the ORM actually achieved at it can
@@ -405,8 +417,10 @@ export function assessProgress(
  * holds the reps.
  *
  * After every completed workout the next load target is derived from that
- * workout's best set: target ORM = best set ORM x (1 + overloadPct / 100),
- * inverted for the next target reps at DEFAULT_RIR and rounded to 0.5 kg.
+ * workout's progression basis: the lowest ORM among its targetSets
+ * highest-ORM sets (its lowest set's ORM when fewer sets were logged).
+ * target ORM = basis ORM x (1 + overloadPct / 100), inverted for the next
+ * target reps at DEFAULT_RIR and rounded to 0.5 kg.
  * The explicit percentage applies even when a failed workout keeps the same
  * reps, because the overload target is per completed workout. The prescribed
  * load follows the latest completed workout's ORM, even when that means a
@@ -425,7 +439,7 @@ export function nextTarget(
     const nextReps = succeeded
       ? (targetReps >= ex.targetRepMax ? ex.targetRepMin : targetReps + 1)
       : targetReps;
-    const targetOrm = sessionOrm(s.sets) * (1 + ex.overloadPct / 100);
+    const targetOrm = progressionOrm(s.sets, ex.targetSets) * (1 + ex.overloadPct / 100);
     weight = weightForOrm(targetOrm, nextReps);
     targetReps = nextReps;
   }

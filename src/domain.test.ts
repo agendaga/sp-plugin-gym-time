@@ -15,6 +15,7 @@ import {
   parseUserSettings,
   parseWorkoutSplit,
   parseWorkoutPlan,
+  progressionOrm,
   sessionOrm,
   setOrm,
   weightForOrm,
@@ -50,8 +51,9 @@ function session(
 
 test('range progression adds reps until the configured maximum', () => {
   const sessions = [session('bench-press', '2026-11-20', [[8, 50], [8, 50], [8, 50]])];
-  // Best set ORM 50·9^0.10 = 62.2865, ×1.025 = 63.8437, inverted for the
-  // next 9 reps at RIR 1 (÷ 10^0.10) = 50.71 → 50.5 kg.
+  // The three sets tie, so the progression basis is 50·9^0.10 = 62.2865,
+  // ×1.025 = 63.8437, inverted for the next 9 reps at RIR 1 (÷ 10^0.10) =
+  // 50.71 → 50.5 kg.
   assert.deepEqual(nextTarget(EX, sessions), { targetReps: 9, weight: 50.5 });
 });
 
@@ -65,9 +67,10 @@ test('range cap resets to minimum after a successful maximum session', () => {
   // 2.5% overload bump is no longer fully cancelled and the load creeps up.
   assert.deepEqual(nextTarget(range, [one]), { targetReps: 9, weight: 50.5 });
   assert.deepEqual(nextTarget(range, [one, two]), { targetReps: 10, weight: 51 });
-  // Reset step, exactly: best set ORM 50·11^0.10 = 63.5491, times the
-  // overload (×1.025) = 65.1378, inverted for 8 reps at RIR 1 (÷ 9^0.10) =
-  // 52.285 → rounded to 52.5 kg.
+  // Reset step, exactly: the final session's three sets tie, so its
+  // progression basis is 50·11^0.10 = 63.5491, times the overload (×1.025) =
+  // 65.1378, inverted for 8 reps at RIR 1 (÷ 9^0.10) = 52.285 → rounded to
+  // 52.5 kg.
   assert.deepEqual(nextTarget(range, [one, two, three]), { targetReps: 8, weight: 52.5 });
 });
 
@@ -80,19 +83,36 @@ test('rep reset re-inverts the Lombardi ORM at the lower rep target', () => {
     session('bench-press', '2026-11-19', [[11, 54.5], [11, 54.5], [11, 54.5]]),
     session('bench-press', '2026-11-20', [[12, 55.5], [12, 55.5], [12, 55.5]]),
   ];
-  // The final best set ORM is 55.5·13^0.10 = 71.7278. The 2.5% increase,
-  // inverted for 8 reps at RIR 1 (÷ 9^0.10), lands on 59.0 kg.
+  // The final session's three sets tie, so its progression basis is
+  // 55.5·13^0.10 = 71.7278. The 2.5% increase, inverted for 8 reps at RIR 1
+  // (÷ 9^0.10), lands on 59.0 kg.
   assert.deepEqual(nextTarget(range, sessions), { targetReps: 8, weight: 59 });
 });
 
 test('a failed session keeps target reps and still applies the overload percent', () => {
   // The overload target is per completed workout: even though the session
-  // fails (min reps 7 < 8), the next load is the session's best-set ORM
-  // (55·9^0.10 = 68.5152) ×1.025 = 70.2281, inverted for the held 8 reps.
-  // Best set and prescription share effective reps 9, so the inversion
-  // cancels the bump exactly: 55·1.025 = 56.375 → 56.5 kg.
+  // fails (min reps 7 < 8), the next load is its progression basis ×1.025.
+  // The basis is the lowest ORM among the session's three sets: the weakest
+  // 7-rep set, 55·8^0.10 = 67.7129, ×1.025 = 69.4058, inverted for the held
+  // 8 reps (÷ 9^0.10) = 55.72 → 55.5 kg. The failed weakest set drags the
+  // target below the lifted weight.
   const sessions = [session('bench-press', '2026-11-20', [[7, 55], [8, 55], [8, 55]])];
-  assert.deepEqual(nextTarget(EX, sessions), { targetReps: 8, weight: 56.5 });
+  assert.deepEqual(nextTarget(EX, sessions), { targetReps: 8, weight: 55.5 });
+});
+
+test('the next load is the lowest ORM among the highest targetSets sets', () => {
+  // Five sets at reps 7 with RIR 2 share effective reps 9, so setOrm ranks
+  // by weight: 140 > 130 > 85. The basis for targetSets 3 is the
+  // third-highest set, 130, not the session's best 140. The session fails
+  // (min reps 7 < 8), so reps hold at 8 and the prescription shares the
+  // basis set's effective reps 9: 130 × 1.025 = 133.25 → 133.5 kg. The old
+  // best-set rule would have prescribed 140 × 1.025 = 143.5 kg.
+  const sessions = [
+    session('bench-press', '2026-11-20', [
+      [7, 140, 2], [7, 140, 2], [7, 130, 2], [7, 85, 2], [7, 85, 2],
+    ]),
+  ];
+  assert.deepEqual(nextTarget(EX, sessions), { targetReps: 8, weight: 133.5 });
 });
 
 test('no sessions return the base range and start weight', () => {
@@ -100,8 +120,9 @@ test('no sessions return the base range and start weight', () => {
 });
 
 test('the next load follows latest ORM even when it is below the lifted weight', () => {
-  // A failed 7-rep set at RIR 0 estimates an ORM of 121.48 kg. The next
-  // target is 124.52 kg, which inverts to 100.0 kg for 8 reps at RIR 1.
+  // A single logged set (fewer than targetSets 3) is its own progression
+  // basis: the failed 7-rep set at RIR 0 estimates an ORM of 121.48 kg. The
+  // next target is 124.52 kg, which inverts to 100.0 kg for 8 reps at RIR 1.
   const sessions = [session('bench-press', '2026-11-20', [[7, 100, 0]])];
   const next = nextTarget(EX, sessions);
   assert.equal(next.targetReps, 8);
@@ -154,6 +175,27 @@ test('session ORM is its highest-ORM set', () => {
   // 80·8^0.10 = 98.49 vs 100·8^0.10 = 123.11 (same effective reps 8).
   assert.equal(sessionOrm(sets), 100 * Math.pow(8, 0.10));
   assert.equal(sessionOrm([]), 0);
+});
+
+test('progressionOrm is the lowest ORM among the highest targetSets sets', () => {
+  // One-rep sets at RIR 0 make setOrm equal the weight exactly, so the
+  // worked example reads directly: targetSets 3 over ORM 85, 85, 140, 140,
+  // 130 takes the top 3 (140, 140, 130) and returns their lowest, 130.
+  const sets: LoggedSet[] = [
+    { reps: 1, weight: 85, rir: 0 },
+    { reps: 1, weight: 85, rir: 0 },
+    { reps: 1, weight: 140, rir: 0 },
+    { reps: 1, weight: 140, rir: 0 },
+    { reps: 1, weight: 130, rir: 0 },
+  ];
+  assert.equal(progressionOrm(sets, 3), 130);
+  // One basis set is simply the highest-ORM set.
+  assert.equal(progressionOrm(sets, 1), 140);
+  // Exactly N sets: their lowest is the basis.
+  assert.equal(progressionOrm(sets.slice(2), 3), 130);
+  // Fewer sets than N: the lowest of all of them is the basis.
+  assert.equal(progressionOrm([sets[0]!, sets[2]!], 3), 85);
+  assert.equal(progressionOrm([], 3), 0);
 });
 
 test('bestSetOf returns null for empty input', () => {
