@@ -740,7 +740,7 @@ function renderProgressTab(section: HTMLElement): void {
         chart ?? el(
           'p',
           { class: 'text-muted' },
-          'No completed sessions yet. The ORM trend appears here once a workout with logged sets is marked complete.',
+          'The ORM trend appears here after at least two completed workouts.',
         ),
         el('p', {}, `Progression basis ORM: ${basisOrm > 0 ? `${fmtWeight(basisOrm)} ${state.unit}` : '—'}`),
         el('p', {}, `Last session ORM: ${last ? `${fmtWeight(lastOrm)} ${state.unit}` : '—'}`),

@@ -45,8 +45,8 @@ one-rep max (ORM).
 - **ORM trend graph** — the Progress tab plots each exercise's progression
   basis ORM (the load-progression input: the lowest ORM among the session's
   highest-ORM sets) per completed session over time in a dependency-free SVG
-  line chart, oldest to newest, with readable dates and ORM labels. It scales
-  from zero or one completed session without a broken axis, and its points
+  line chart, oldest to newest, with readable dates and ORM labels. It appears
+  only once an exercise has at least two completed sessions, and its points
   come only from completed plan exercises and their logged sets.
 - **Progression-set chips** — the Workout and Exercises tabs show a chip with
   the exercise's progression basis set from its most recent completed
@@ -233,9 +233,8 @@ stay in kilograms regardless of the setting.
   basis ORM, plotted oldest to newest in a dependency-free SVG line chart
   with per-point date and ORM labels (a `<title>` tooltip per point, date
   labels under the first and last points and, with six or fewer sessions,
-  under every point). A single completed session renders as one centered
-  point on a padded scale; an exercise with none shows a prompt instead of a
-  chart. Points derive only from completed plan exercises and their logged
+  under every point). An exercise needs at least two completed sessions
+  before any chart appears; with fewer it shows a muted prompt instead. Points derive only from completed plan exercises and their logged
   sets; nothing about the chart is persisted.
 - **Seeding.** Six default exercises are written to shared exercise storage on
   first open. Deleting every shared exercise re-seeds it on the next open.

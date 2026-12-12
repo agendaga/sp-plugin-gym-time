@@ -24,7 +24,7 @@ export function ormTrendChart(
   unit: 'kg' | 'lb',
 ): HTMLElement | null {
   const points = sessions.map((s) => ({ day: s.day, orm: progressionOrm(s.sets, targetSets) }));
-  if (points.length === 0) return null;
+  if (points.length < 2) return null;
 
   const width = 320;
   const height = 170;
@@ -41,9 +41,7 @@ export function ormTrendChart(
     hi += pad;
   }
   const x = (i: number): number =>
-    points.length === 1
-      ? (padL + width - padR) / 2
-      : padL + (i * (width - padL - padR)) / (points.length - 1);
+    padL + (i * (width - padL - padR)) / (points.length - 1);
   const y = (orm: number): number =>
     padT + (1 - (orm - lo) / (hi - lo)) * (height - padT - padB);
 
@@ -53,20 +51,17 @@ export function ormTrendChart(
     viewBox: `0 0 ${width} ${height}`,
     role: 'img',
     'aria-label':
-      `Progression basis ORM over ${points.length} completed ` +
-      `${points.length === 1 ? 'session' : 'sessions'}, ${first.day} to ${last.day}`,
+      `Progression basis ORM over ${points.length} completed sessions, ${first.day} to ${last.day}`,
     style: 'width:100%;height:auto',
   });
   svg.append(svgEl('title', {}, 'Progression basis ORM per completed workout, oldest to newest'));
 
-  if (points.length > 1) {
-    svg.append(svgEl('polyline', {
-      points: points.map((p, i) => `${x(i)},${y(p.orm)}`).join(' '),
-      fill: 'none',
-      stroke: 'currentColor',
-      'stroke-width': 1.5,
-    }));
-  }
+  svg.append(svgEl('polyline', {
+    points: points.map((p, i) => `${x(i)},${y(p.orm)}`).join(' '),
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 1.5,
+  }));
   svg.append(svgEl('line', {
     x1: padL, y1: height - padB, x2: width - padR, y2: height - padB,
     stroke: 'currentColor', 'stroke-width': 1,

@@ -156,24 +156,19 @@ test('incomplete planned work stays out of the progress view', async () => {
   assert.ok(!progress.textContent?.includes('Completed sessions: 2'));
 });
 
-test('the progress graph shows session ORM and skips incomplete work', () => {
+test('the progress graph needs two completed sessions and skips incomplete work', () => {
   openMenuAndGo('progress');
   const cards = [...view('progress').querySelectorAll('.card')] as HTMLElement[];
   const squat = cards.find((c) => c.querySelector('h3')?.textContent === 'Back Squat')!;
-  // One completed session so far: a single centered point, no broken scale.
-  const dots = squat.querySelectorAll('circle[data-orm]');
-  assert.equal(dots.length, 1);
-  // The point is the session's progression basis, its lowest-ORM set
-  // (74.7 kg), not its strongest set (95.2 kg): 2 logged sets is fewer than
-  // the 3 target sets.
-  assert.equal(dots[0]!.getAttribute('data-orm'), '74.7');
-  assert.equal(dots[0]!.getAttribute('data-day'), '2026-11-22');
-  assert.match(squat.querySelector('svg')!.getAttribute('aria-label')!, /1 completed session/);
+  // One completed session: no chart element at all, just the fallback line.
+  assert.equal(squat.querySelectorAll('figure').length, 0);
+  assert.equal(squat.querySelectorAll('svg').length, 0);
+  assert.ok(squat.textContent?.includes('The ORM trend appears here after at least two completed workouts.'));
 
   // The logged-but-incomplete bench session contributes no graph point.
   const bench = cards.find((c) => c.querySelector('h3')?.textContent === 'Bench Press')!;
   assert.equal(bench.querySelectorAll('svg').length, 0);
-  assert.ok(bench.textContent?.includes('No completed sessions yet'));
+  assert.ok(bench.textContent?.includes('The ORM trend appears here after at least two completed workouts.'));
   openMenuAndGo('workout');
 });
 
