@@ -13,9 +13,10 @@ one-rep max (ORM).
   one-tap "Log set" button. The planned line shows the ORM the prescription
   implies at RIR 1 (`3 × 8 @ 60 kg · ORM 74.7 kg`). Sets appear as chips with
   their estimated ORM
-  (`8×50 kg @ RIR 1 · 65 kg ORM`); click a chip to remove that set. A live
-  preview next to the button shows the ORM the current inputs would compute
-  (`≈ 119.6 kg ORM`) before logging.
+  (`8×50 kg @ RIR 1 · 65 kg ORM`); click a chip to remove that set. A caret
+  opens a collapsible extras area holding the live ORM preview
+  (`≈ 119.6 kg ORM`) and a plate calculator that loads the current weight
+  input onto a standard barbell, largest plates first.
 - **Estimated ORM per set** — every logged set gets a one-rep-max estimate
   from its reps, weight and RIR, using **Lombardi** throughout:
   `weight × (reps + rir)^0.10`

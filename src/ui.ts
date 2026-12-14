@@ -114,6 +114,40 @@ function fromDisplayWeight(value: number): number {
     : value;
 }
 
+/** Bar weight and per-side plate sizes, descending, in display units. */
+const PLATE_SETS: Record<'kg' | 'lb', { bar: number; plates: number[] }> = {
+  kg: { bar: 20, plates: [20, 15, 10, 5, 1] },
+  lb: { bar: 45, plates: [45, 35, 25, 10, 5, 2.5] },
+};
+
+interface PlateBreakdown {
+  bar: number;
+  /** Plates per side, largest first, unlimited counts. */
+  perSide: Array<{ plate: number; count: number }>;
+  achieved: number;
+  exact: boolean;
+}
+
+/**
+ * Greedy largest-first plate loading for one display-unit target weight,
+ * unlimited plate counts. All plate and bar weights are exact binary values,
+ * so the achieved total needs no rounding.
+ */
+function plateBreakdown(unit: 'kg' | 'lb', target: number): PlateBreakdown {
+  const { bar, plates } = PLATE_SETS[unit];
+  let remaining = target - bar;
+  const perSide: PlateBreakdown['perSide'] = [];
+  for (const plate of plates) {
+    const count = Math.floor((remaining + 1e-9) / (plate * 2));
+    if (count > 0) {
+      perSide.push({ plate, count });
+      remaining -= count * plate * 2;
+    }
+  }
+  const achieved = bar + perSide.reduce((total, p) => total + p.count * p.plate * 2, 0);
+  return { bar, perSide, achieved, exact: Math.abs(target - achieved) < 1e-9 };
+}
+
 /**
  * Progression basis set of the most recent completed session for one
  * exercise, across all plans: the lowest-ORM set among the session's
@@ -306,16 +340,71 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
     ormPreview.className = 'chip';
     ormPreview.textContent = `≈ ${fmtWeight(orm)} ${state.unit} ORM`;
   };
+
+  // Collapsible extras below the inputs: the live ORM preview and a plate
+  // calculator for the weight input. Collapsed by default; both recompute on
+  // input events even while hidden. Display only: nothing is saved.
+  const extrasId = newId();
+  const extras = el('div', { class: 'stack', id: extrasId, hidden: '' });
+  const caretIcon = icon('expand_more');
+  const caret = el(
+    'button',
+    {
+      class: 'btn-icon',
+      type: 'button',
+      'aria-expanded': 'false',
+      'aria-controls': extrasId,
+      'aria-label': 'Toggle extras',
+      onclick: () => {
+        const open = extras.hidden;
+        extras.hidden = !open;
+        caret.setAttribute('aria-expanded', String(open));
+        caretIcon.textContent = open ? 'expand_less' : 'expand_more';
+      },
+    },
+    caretIcon,
+  );
+
+  // Plate loading for the weight currently in the weight input, in the
+  // active unit. Standard barbell, greedy largest-first.
+  const plateLine = el('span', { class: 'plate-line' });
+  const updatePlates = (): void => {
+    const raw = weightInput.value.trim();
+    const target = Number(raw);
+    if (raw === '' || !Number.isFinite(target)) {
+      plateLine.className = 'plate-line text-muted text-sm';
+      plateLine.textContent = 'Enter a weight';
+      return;
+    }
+    const { bar, perSide, achieved, exact } = plateBreakdown(state.unit, target);
+    if (target <= bar) {
+      plateLine.className = 'plate-line text-muted text-sm';
+      plateLine.textContent = 'Lighter than the bar';
+      return;
+    }
+    const sequence = perSide.map((p) => `${p.count}×${p.plate}`).join(' + ');
+    const aim = exact
+      ? `${achieved} ${state.unit}`
+      : `${achieved} ${state.unit} (target ${raw} ${state.unit})`;
+    plateLine.className = 'plate-line text-sm';
+    plateLine.textContent = sequence
+      ? `Bar ${bar} ${state.unit} + per side: ${sequence} → ${aim}`
+      : `Bar ${bar} ${state.unit} → ${aim}`;
+  };
+  extras.append(ormPreview, plateLine);
   for (const input of [repsInput, weightInput, rirInput]) {
-    input.addEventListener('input', updateOrmPreview);
+    input.addEventListener('input', () => {
+      updateOrmPreview();
+      updatePlates();
+    });
   }
   updateOrmPreview();
+  updatePlates();
 
   const setsRow = el(
     'p',
     { class: 'text-muted' },
     `${planned.targetSets} × ${planned.targetReps} @ ${fmtWeight(planned.weight)} ${state.unit} · ORM ${fmtWeight(estimateOrm(planned.weight, planned.targetReps, DEFAULT_RIR))} ${state.unit}`,
-    planned.isComplete ? el('span', { class: 'chip' }, 'Complete') : null,
   );
 
   const loggedRow = el('div', { class: 'row' });
@@ -410,9 +499,10 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
       el('span', { class: 'text-muted' }, state.unit),
       rirInput,
       el('span', { class: 'text-muted' }, 'RIR'),
-      ormPreview,
       el('button', { class: 'btn-primary', onclick: () => void perform(logSet) }, 'Log set'),
+      caret,
     ),
+    extras,
     el(
       'div',
       { class: 'actions' },

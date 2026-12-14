@@ -8,6 +8,7 @@ const {
   mem,
   JSEvent,
   view,
+  displayOf,
   buttonsIn,
   lastDialog,
   submitDialog,
@@ -23,11 +24,42 @@ await submitDialog(lastDialog());
 
 const inputEvent = (): Event => new JSEvent('input');
 const firstCard = (): HTMLElement => view('workout').querySelector('.card') as HTMLElement;
+function caretOf(card: HTMLElement): HTMLButtonElement {
+  const button = card.querySelector('button[aria-expanded]') as HTMLButtonElement;
+  assert.ok(button, 'missing caret toggle button');
+  return button;
+}
+function extrasOf(card: HTMLElement): HTMLElement {
+  const id = caretOf(card).getAttribute('aria-controls');
+  const area = document.getElementById(id!) as HTMLElement;
+  assert.ok(area, 'missing collapsible extras area');
+  return area;
+}
 function previewOf(card: HTMLElement): HTMLElement {
   const span = card.querySelector('span[aria-live=polite]') as HTMLElement;
   assert.ok(span, 'missing ORM preview span');
   return span;
 }
+
+test('the ORM preview lives in a collapsible area that starts collapsed', () => {
+  const card = firstCard();
+  const extras = extrasOf(card);
+  assert.ok(extras.contains(previewOf(card)), 'preview moved into the extras area');
+  assert.equal(extras.hidden, true);
+  assert.equal(displayOf(extras), 'none');
+  assert.equal(caretOf(card).getAttribute('aria-expanded'), 'false');
+
+  caretOf(card).click();
+  assert.equal(extras.hidden, false);
+  assert.notEqual(displayOf(extras), 'none');
+  assert.equal(caretOf(card).getAttribute('aria-expanded'), 'true');
+
+  // Collapsing again hides only the extras area.
+  caretOf(card).click();
+  assert.equal(extras.hidden, true);
+  assert.equal(displayOf(extras), 'none');
+  assert.ok(card.textContent?.includes('Log set'));
+});
 
 test('the ORM preview tracks the current reps, weight and RIR inputs', () => {
   const card = firstCard();

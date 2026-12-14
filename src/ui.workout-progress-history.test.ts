@@ -123,7 +123,8 @@ test('marking an exercise complete puts it in the progress view', async () => {
   await flush();
   assert.notEqual(JSON.stringify(planRecords()), before);
   const firstCard = view('workout').querySelector('.card') as HTMLElement;
-  assert.ok(firstCard.textContent?.includes('Complete'));
+  // The Complete chip is gone; completion shows only via the Reopen button.
+  assert.ok(!firstCard.textContent?.includes('Complete'));
   assert.ok(firstCard.textContent?.includes('8×60 kg @ RIR 1'));
   // The card's top-right chip shows the session's progression basis set. The
   // session has 2 of the 3 target sets, so the basis is its lowest-ORM set:
