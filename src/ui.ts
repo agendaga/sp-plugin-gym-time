@@ -20,6 +20,7 @@ import {
   sessionOrm,
   setOrm,
   type ExerciseDef,
+  type LoggedSet,
   type PlannedExercise,
   type WorkoutPlan,
 } from './domain.js';
@@ -159,10 +160,19 @@ function plateBreakdown(unit: 'kg' | 'lb', target: number, includeBar = true): P
  * highest-ORM target sets (the lowest set's ORM when fewer sets were
  * logged). The same ORM the next-workout load target builds on.
  */
-function progressionSetChip(exerciseId: string, targetSets: number): HTMLElement {
+function progressionBasis(exerciseId: string, targetSets: number): LoggedSet | null {
   const sessions = assessProgress(exerciseId, state.store.plans).sessions;
   const lastSession = sessions[sessions.length - 1];
-  const basisSet = progressionBasisSet(lastSession?.sets ?? [], targetSets);
+  return progressionBasisSet(lastSession?.sets ?? [], targetSets);
+}
+
+/** "8×60 kg · 74.7 kg ORM" — the basis-set summary the chip and the workout card line share. */
+function progressionSetSummary(basisSet: LoggedSet): string {
+  return `${basisSet.reps}×${fmtWeight(basisSet.weight)} ${state.unit} · ${fmtWeight(setOrm(basisSet))} ${state.unit} ORM`;
+}
+
+function progressionSetChip(exerciseId: string, targetSets: number): HTMLElement {
+  const basisSet = progressionBasis(exerciseId, targetSets);
   if (!basisSet) {
     return el('span', { class: 'chip text-muted' }, 'No completed sets');
   }
@@ -172,7 +182,7 @@ function progressionSetChip(exerciseId: string, targetSets: number): HTMLElement
       class: 'chip',
       title: 'The set whose ORM anchors the next workout\u2019s load target',
     },
-    `Progression set: ${basisSet.reps}×${fmtWeight(basisSet.weight)} ${state.unit} · ${fmtWeight(setOrm(basisSet))} ${state.unit} ORM`,
+    `Progression set: ${progressionSetSummary(basisSet)}`,
   );
 }
 
@@ -428,11 +438,26 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
   updateOrmPreview();
   updatePlates();
 
-  const setsRow = el(
+  // Two labeled lines above the logged sets: the plan's prescription and
+  // the basis set the next-workout load target builds on. The progression
+  // line keeps the chip's old tooltip; "—" when no completed session
+  // anchors it yet.
+  const goalRow = el(
     'p',
     { class: 'text-muted' },
-    `${planned.targetSets} × ${planned.targetReps} @ ${fmtWeight(planned.weight)} ${state.unit} · ORM ${fmtWeight(estimateOrm(planned.weight, planned.targetReps, DEFAULT_RIR))} ${state.unit}`,
+    `Goal set: ${planned.targetSets} × ${planned.targetReps} @ ${fmtWeight(planned.weight)} ${state.unit} · ORM ${fmtWeight(estimateOrm(planned.weight, planned.targetReps, DEFAULT_RIR))} ${state.unit}`,
   );
+  const basisSet = progressionBasis(planned.exerciseId, planned.targetSets);
+  const progressionRow = basisSet
+    ? el(
+        'p',
+        {
+          class: 'text-muted',
+          title: 'The set whose ORM anchors the next workout\u2019s load target',
+        },
+        `Progression set: ${progressionSetSummary(basisSet)}`,
+      )
+    : el('p', { class: 'text-muted' }, 'Progression set: —');
 
   const loggedRow = el('div', { class: 'row' });
   if (planned.loggedSets.length === 0) {
@@ -514,8 +539,9 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
   return el(
     'div',
     { class: 'card stack' },
-    el('div', { class: 'row' }, el('h3', { class: 'grow' }, name), progressionSetChip(planned.exerciseId, planned.targetSets)),
-    setsRow,
+    el('div', { class: 'row' }, el('h3', { class: 'grow' }, name)),
+    goalRow,
+    progressionRow,
     loggedRow,
     el(
       'div',

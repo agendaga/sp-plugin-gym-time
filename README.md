@@ -50,13 +50,15 @@ one-rep max (ORM).
   line chart, oldest to newest, with readable dates and ORM labels. It appears
   only once an exercise has at least two completed sessions, and its points
   come only from completed plan exercises and their logged sets.
-- **Progression-set chips** — the Workout and Exercises tabs show a chip with
+- **Progression-set chips** — the Exercises tab shows a chip, and each Workout
+  card a labeled line below its Goal set line, with
   the exercise's progression basis set from its most recent completed
   session: its reps, weight and estimated ORM
   (`Progression set: 1×130 kg · 130 kg ORM`). It is the lowest-ORM set among
   the session's highest-ORM target sets (the lowest set's ORM when fewer
   sets were logged) — the same ORM the next workout's load target builds on.
-  An exercise with no completed sets shows *No completed sets*.
+  An exercise with no completed sets shows *No completed sets* on the chip
+  and a muted `Progression set: —` line in the workout card.
 - **Completed-only accounting** — progress views and next-workout generation
   use only planned exercises marked complete and their explicitly logged sets.
   Planned targets and incomplete work are never counted as performance.
@@ -224,13 +226,15 @@ stay in kilograms regardless of the setting.
   instead use the progression basis: the lowest ORM among the session's
   highest-ORM sets, one per configured set (the lowest set's ORM when fewer
   were logged). Derived only from completed logged sets; never persisted.
-- **Progression-set chip.** The Workout and Exercises tabs show the
-  progression basis set of the most recent completed session, across all
+- **Progression-set chip.** The Exercises tab shows a chip, and each Workout
+  card a labeled line, with the progression basis set of the most recent
+  completed session, across all
   plans, as `Progression set: reps × weight · ORM` in the display unit. It
   is the set whose ORM the next workout's load target builds on — a summary
   of the progression basis, not a verdict or a comparison against earlier
   sessions; the Progress tab shows the per-exercise trend graph instead. An
-  exercise with no completed sets shows *No completed sets*.
+  exercise with no completed sets shows *No completed sets* on the chip and a
+  muted `Progression set: —` line in the workout card.
 - **ORM trend graph.** One point per completed session at its progression
   basis ORM, plotted oldest to newest in a dependency-free SVG line chart
   with per-point date and ORM labels (a `<title>` tooltip per point, date

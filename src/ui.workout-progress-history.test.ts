@@ -39,9 +39,11 @@ test('generating a plan creates a plan record and workout cards', async () => {
   assert.equal(plans[0]!.day, '2026-11-22');
   assert.equal(plans[0]!.exercises.length, 7); // every defined exercise
   assert.equal(view('workout').querySelectorAll('.card').length, 7);
-  // The planned line shows the ORM the prescription implies at the default RIR 1:
+  // The goal line shows the ORM the prescription implies at the default RIR 1:
   // Back Squat 3×8 @ 60 kg (Lombardi) = 60·9^0.10 = 74.7 kg.
-  assert.ok(view('workout').textContent?.includes('3 × 8 @ 60 kg · ORM 74.7 kg'));
+  assert.ok(view('workout').textContent?.includes('Goal set: 3 × 8 @ 60 kg · ORM 74.7 kg'));
+  // No completed session yet, so the progression line shows the muted dash.
+  assert.ok(view('workout').textContent?.includes('Progression set: —'));
   const row = plans[0]!.exercises.find((e) => e.exerciseId === 'barbell-row');
   assert.deepEqual(
     { targetReps: row!.targetReps, weight: row!.weight, loggedSets: row!.loggedSets, isComplete: row!.isComplete },
@@ -126,13 +128,18 @@ test('marking an exercise complete puts it in the progress view', async () => {
   // The Complete chip is gone; completion shows only via the Reopen button.
   assert.ok(!firstCard.textContent?.includes('Complete'));
   assert.ok(firstCard.textContent?.includes('8×60 kg @ RIR 1'));
-  // The card's top-right chip shows the session's progression basis set. The
-  // session has 2 of the 3 target sets, so the basis is its lowest-ORM set:
+  // The card body shows the prescription and the session's progression basis
+  // set as labeled lines; the title row carries no chip anymore. The session
+  // has 2 of the 3 target sets, so the basis is its lowest-ORM set:
   // 60·9^0.10 ≈ 74.7 kg for 8 reps, not the stronger 99-rep set (95.2 kg).
-  const headerChip = firstCard.querySelector('h3')!.nextElementSibling as HTMLElement;
-  assert.ok(headerChip.classList.contains('chip'));
-  assert.ok(headerChip.textContent?.includes('Progression set: 8×60 kg · 74.7 kg ORM'));
-  assert.ok(!headerChip.textContent?.includes('99×60'));
+  assert.ok(!firstCard.querySelector('.row')!.querySelector('.chip'));
+  const lines = [...firstCard.querySelectorAll(':scope > p')] as HTMLElement[];
+  assert.equal(lines.length, 2);
+  assert.ok(lines[0]!.textContent?.startsWith('Goal set: 3 × 8 @ 60 kg · ORM 74.7 kg'));
+  assert.ok(lines[1]!.textContent?.includes('Progression set: 8×60 kg · 74.7 kg ORM'));
+  assert.ok(!lines[1]!.textContent?.includes('99×60'));
+  // The old chip tooltip moved onto the progression line.
+  assert.ok(lines[1]!.getAttribute('title')?.includes('anchors the next workout'));
 
   const progress = view('progress');
   // The completed back-squat session's progression basis is its lowest-ORM
