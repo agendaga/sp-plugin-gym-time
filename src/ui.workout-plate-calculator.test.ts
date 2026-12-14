@@ -37,6 +37,18 @@ function plateLineOf(card: HTMLElement): HTMLElement {
   assert.ok(line, 'missing plate calculator line');
   return line;
 }
+function barToggleOf(card: HTMLElement): HTMLInputElement {
+  const toggle = extrasOf(card).querySelector(
+    'input[aria-label="Include bar"]',
+  ) as HTMLInputElement;
+  assert.ok(toggle, 'missing bar toggle checkbox');
+  return toggle;
+}
+function setBarToggle(card: HTMLElement, checked: boolean): void {
+  const toggle = barToggleOf(card);
+  toggle.checked = checked;
+  toggle.dispatchEvent(new JSEvent('change'));
+}
 function setWeight(value: string): void {
   const weight = firstCard().querySelector('input[aria-label^="Weight"]') as HTMLInputElement;
   weight.value = value;
@@ -96,6 +108,42 @@ test('an empty weight input shows the muted placeholder', () => {
   assert.equal(plateLineOf(firstCard()).textContent, 'Bar 20 kg + per side: 2×20 → 100 kg');
 });
 
+test('unchecking the bar shows a flat plate sequence summing the whole weight', () => {
+  const card = firstCard();
+  caretOf(card).click();
+  assert.equal(barToggleOf(card).checked, true, 'bar toggle should default to checked');
+  setBarToggle(card, false);
+  setWeight('100');
+  assert.equal(plateLineOf(card).textContent, '5×20 → 100 kg');
+});
+
+test('barless mode shows the achievable total next to an unreachable target', () => {
+  const card = firstCard();
+  setBarToggle(card, false);
+  setWeight('102.5');
+  assert.equal(plateLineOf(card).textContent, '5×20 + 2×1 → 102 kg (target 102.5 kg)');
+});
+
+test('barless mode shows a muted note when no plate fits the weight', () => {
+  const card = firstCard();
+  setBarToggle(card, false);
+  setWeight('0.5');
+  const line = plateLineOf(card);
+  assert.equal(line.textContent, 'No plates fit');
+  assert.ok(line.className.includes('text-muted'));
+});
+
+test('toggling the bar recomputes the plate line without touching the weight input', () => {
+  const card = firstCard();
+  setWeight('100');
+  setBarToggle(card, true);
+  assert.equal(plateLineOf(card).textContent, 'Bar 20 kg + per side: 2×20 → 100 kg');
+  setBarToggle(card, false);
+  assert.equal(plateLineOf(card).textContent, '5×20 → 100 kg');
+  setBarToggle(card, true);
+  assert.equal(plateLineOf(card).textContent, 'Bar 20 kg + per side: 2×20 → 100 kg');
+});
+
 test('in pounds the calculator uses the 45 lb bar and lb plates', async () => {
   openMenuAndGo('settings');
   const lbRadio = document.getElementById('unit-lb') as HTMLInputElement;
@@ -116,6 +164,15 @@ test('in pounds the calculator uses the 45 lb bar and lb plates', async () => {
     plateLineOf(card).textContent,
     'Bar 45 lb + per side: 2×45 → 225 lb (target 227.5 lb)',
   );
+});
+
+test('in pounds the barless mode sums the whole weight as a flat sequence', () => {
+  openMenuAndGo('workout');
+  const card = firstCard();
+  caretOf(card).click();
+  setBarToggle(card, false);
+  setWeight('100');
+  assert.equal(plateLineOf(card).textContent, '2×45 + 1×10 → 100 lb');
 });
 
 test('the plate calculator never logs a set', () => {

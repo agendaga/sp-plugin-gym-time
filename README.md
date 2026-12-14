@@ -16,7 +16,8 @@ one-rep max (ORM).
   (`8×50 kg @ RIR 1 · 65 kg ORM`); click a chip to remove that set. A caret
   opens a collapsible extras area holding the live ORM preview
   (`≈ 119.6 kg ORM`) and a plate calculator that loads the current weight
-  input onto a standard barbell, largest plates first.
+  input onto a standard barbell, largest plates first; unchecking its Bar
+  toggle instead sums the weight as one flat plate sequence with no bar.
 - **Estimated ORM per set** — every logged set gets a one-rep-max estimate
   from its reps, weight and RIR, using **Lombardi** throughout:
   `weight × (reps + rir)^0.10`

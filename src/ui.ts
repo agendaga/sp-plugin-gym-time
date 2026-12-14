@@ -121,31 +121,36 @@ const PLATE_SETS: Record<'kg' | 'lb', { bar: number; plates: number[] }> = {
 };
 
 interface PlateBreakdown {
-  bar: number;
-  /** Plates per side, largest first, unlimited counts. */
-  perSide: Array<{ plate: number; count: number }>;
+  /** Bar weight in display units, or null in barless mode. */
+  bar: number | null;
+  /** Plates largest first, unlimited counts; per side when the bar is included. */
+  sequence: Array<{ plate: number; count: number }>;
   achieved: number;
   exact: boolean;
 }
 
 /**
  * Greedy largest-first plate loading for one display-unit target weight,
- * unlimited plate counts. All plate and bar weights are exact binary values,
- * so the achieved total needs no rounding.
+ * unlimited plate counts. With the bar included, plates pair per side and
+ * the bar weight is subtracted first; in barless mode the whole target is
+ * loaded as one flat sequence with no bar. All plate and bar weights are
+ * exact binary values, so the achieved total needs no rounding.
  */
-function plateBreakdown(unit: 'kg' | 'lb', target: number): PlateBreakdown {
+function plateBreakdown(unit: 'kg' | 'lb', target: number, includeBar = true): PlateBreakdown {
   const { bar, plates } = PLATE_SETS[unit];
-  let remaining = target - bar;
-  const perSide: PlateBreakdown['perSide'] = [];
+  const factor = includeBar ? 2 : 1;
+  let remaining = target - (includeBar ? bar : 0);
+  const sequence: PlateBreakdown['sequence'] = [];
   for (const plate of plates) {
-    const count = Math.floor((remaining + 1e-9) / (plate * 2));
+    const count = Math.floor((remaining + 1e-9) / (plate * factor));
     if (count > 0) {
-      perSide.push({ plate, count });
-      remaining -= count * plate * 2;
+      sequence.push({ plate, count });
+      remaining -= count * plate * factor;
     }
   }
-  const achieved = bar + perSide.reduce((total, p) => total + p.count * p.plate * 2, 0);
-  return { bar, perSide, achieved, exact: Math.abs(target - achieved) < 1e-9 };
+  const achieved = (includeBar ? bar : 0) +
+    sequence.reduce((total, p) => total + p.count * p.plate * factor, 0);
+  return { bar: includeBar ? bar : null, sequence, achieved, exact: Math.abs(target - achieved) < 1e-9 };
 }
 
 /**
@@ -366,7 +371,17 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
   );
 
   // Plate loading for the weight currently in the weight input, in the
-  // active unit. Standard barbell, greedy largest-first.
+  // active unit. Checked, the standard barbell plus greedy largest-first
+  // plates per side; unchecked, one flat sequence over the whole weight
+  // with no bar. Display only: nothing is saved.
+  const barToggle = el('input', {
+    id: `bar-toggle-${newId()}`,
+    type: 'checkbox',
+    checked: '',
+    'aria-label': 'Include bar',
+    onchange: () => updatePlates(),
+  });
+  const barToggleRow = el('label', { class: 'row text-sm' }, barToggle, 'Bar');
   const plateLine = el('span', { class: 'plate-line' });
   const updatePlates = (): void => {
     const raw = weightInput.value.trim();
@@ -376,22 +391,34 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
       plateLine.textContent = 'Enter a weight';
       return;
     }
-    const { bar, perSide, achieved, exact } = plateBreakdown(state.unit, target);
-    if (target <= bar) {
-      plateLine.className = 'plate-line text-muted text-sm';
-      plateLine.textContent = 'Lighter than the bar';
-      return;
-    }
-    const sequence = perSide.map((p) => `${p.count}×${p.plate}`).join(' + ');
+    const includeBar = barToggle.checked;
+    const { bar, sequence, achieved, exact } = plateBreakdown(state.unit, target, includeBar);
     const aim = exact
       ? `${achieved} ${state.unit}`
       : `${achieved} ${state.unit} (target ${raw} ${state.unit})`;
+    if (includeBar) {
+      if (target <= (bar ?? 0)) {
+        plateLine.className = 'plate-line text-muted text-sm';
+        plateLine.textContent = 'Lighter than the bar';
+        return;
+      }
+      const perSide = sequence.map((p) => `${p.count}×${p.plate}`).join(' + ');
+      plateLine.className = 'plate-line text-sm';
+      plateLine.textContent = sequence.length
+        ? `Bar ${bar} ${state.unit} + per side: ${perSide} → ${aim}`
+        : `Bar ${bar} ${state.unit} → ${aim}`;
+      return;
+    }
+    if (sequence.length === 0) {
+      plateLine.className = 'plate-line text-muted text-sm';
+      plateLine.textContent = 'No plates fit';
+      return;
+    }
+    const flat = sequence.map((p) => `${p.count}×${p.plate}`).join(' + ');
     plateLine.className = 'plate-line text-sm';
-    plateLine.textContent = sequence
-      ? `Bar ${bar} ${state.unit} + per side: ${sequence} → ${aim}`
-      : `Bar ${bar} ${state.unit} → ${aim}`;
+    plateLine.textContent = `${flat} → ${aim}`;
   };
-  extras.append(ormPreview, plateLine);
+  extras.append(ormPreview, el('div', { class: 'row' }, barToggleRow, plateLine));
   for (const input of [repsInput, weightInput, rirInput]) {
     input.addEventListener('input', () => {
       updateOrmPreview();
