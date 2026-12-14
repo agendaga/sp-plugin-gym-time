@@ -9,8 +9,9 @@ one-rep max (ORM).
 ## What it does
 
 - **Quick gym logging** — each planned exercise has reps, weight and RIR
-  (reps in reserve) inputs, prefilled with the target weight and RIR 1, and a
-  one-tap "Log set" button. The planned line shows the ORM the prescription
+  (reps in reserve) inputs, prefilled with the target weight and RIR 1, each
+  carrying its label inside the box (the weight label folds in the active
+  unit), and a one-tap "Log set" button. The planned line shows the ORM the prescription
   implies at RIR 1 (`3 × 8 @ 60 kg · ORM 74.7 kg`). Sets appear as chips with
   their estimated ORM
   (`8×50 kg @ RIR 1 · 65 kg ORM`); click a chip to remove that set. A caret

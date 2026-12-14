@@ -120,6 +120,69 @@ test('empty or unusable inputs show a muted placeholder instead of a stale estim
   assert.equal(previewOf(card).textContent, '≈ 121.5 kg ORM');
 });
 
+test('the card inputs carry floating labels with the unit and the full RIR name folded in', () => {
+  const card = firstCard();
+  const reps = card.querySelector('input[aria-label=Reps]') as HTMLInputElement;
+  const weight = card.querySelector('input[aria-label^="Weight"]') as HTMLInputElement;
+  const rir = card.querySelector('input[aria-label^="RIR"]') as HTMLInputElement;
+
+  for (const [input, text] of [
+    [reps, 'Reps'],
+    [weight, 'Weight (kg)'],
+    [rir, 'Reps in Reserve'],
+  ] as const) {
+    const wrap = input.closest('.float-field') as HTMLElement;
+    assert.ok(wrap, `missing floating-label wrapper for ${text}`);
+    const label = wrap.querySelector('.float-label') as HTMLElement;
+    assert.equal(label.textContent, text);
+    // The visible label duplicates the input's aria-label, so it is hidden
+    // from assistive tech while the input keeps its accessible name.
+    assert.equal(label.getAttribute('aria-hidden'), 'true');
+    assert.ok(input.getAttribute('aria-label'), 'input keeps its aria-label');
+
+    // The card ships prefilled, so each label starts in its filled state.
+    assert.equal(wrap.classList.contains('is-filled'), true);
+    assert.equal(wrap.classList.length, 2, `wrapper classes for ${text}`);
+  }
+
+  // The old trailing unit spans are gone from the inputs row; the labels
+  // fold them in.
+  const row = reps.closest('.row') as HTMLElement;
+  assert.equal(row.querySelectorAll(':scope > span.text-muted').length, 0);
+});
+
+test('a floating label stays visible while its input is selected with a value', () => {
+  const card = firstCard();
+  const weight = card.querySelector('input[aria-label^="Weight"]') as HTMLInputElement;
+  const wrap = weight.closest('.float-field') as HTMLElement;
+
+  weight.focus();
+  assert.equal(document.activeElement, weight);
+  assert.equal(wrap.classList.contains('is-filled'), true);
+  assert.equal(wrap.classList.length, 2, 'focus adds no hiding state');
+
+  weight.blur();
+  assert.equal(wrap.classList.contains('is-filled'), true);
+  assert.equal(wrap.classList.length, 2, 'blur changes nothing');
+});
+
+test('clearing an input shows its floating label in the empty state again', () => {
+  const card = firstCard();
+  const reps = card.querySelector('input[aria-label=Reps]') as HTMLInputElement;
+  const wrap = reps.closest('.float-field') as HTMLElement;
+
+  reps.value = '';
+  reps.dispatchEvent(inputEvent());
+  assert.equal(wrap.classList.contains('is-filled'), false);
+  assert.equal(wrap.classList.length, 1, 'only the base wrapper class remains');
+
+  // Re-entering a value restores the small upper label.
+  reps.value = '5';
+  reps.dispatchEvent(inputEvent());
+  assert.equal(wrap.classList.contains('is-filled'), true);
+  assert.equal(wrap.classList.length, 2);
+});
+
 test('the preview never logs a set', async () => {
   assert.equal(planRecords().flatMap((p) => p.exercises.flatMap((e) => e.loggedSets)).length, 0);
 });
@@ -137,6 +200,11 @@ test('in pounds the preview shows the half-pound display rule', async () => {
   const reps = card.querySelector('input[aria-label=Reps]') as HTMLInputElement;
   const weight = card.querySelector('input[aria-label^="Weight"]') as HTMLInputElement;
   const rir = card.querySelector('input[aria-label^="RIR"]') as HTMLInputElement;
+  // The floating weight label folds the active unit in.
+  const weightLabel = (weight.closest('.float-field') as HTMLElement).querySelector(
+    '.float-label',
+  ) as HTMLElement;
+  assert.equal(weightLabel.textContent, 'Weight (lb)');
   reps.value = '5';
   reps.dispatchEvent(inputEvent());
   rir.value = '1';

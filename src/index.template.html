@@ -84,6 +84,34 @@
       .card .row input[type='number'] {
         width: 5.5rem;
       }
+      /* Floating labels for the workout card's number inputs. The label
+         shows inside the box at all times, centered while the input is
+         empty and as a small label in the upper area once it has a value;
+         the filled class is toggled from JS (see withFloatingLabel). */
+      .card .float-field {
+        position: relative;
+        display: inline-flex;
+      }
+      .card .float-field input[type='number'] {
+        padding-top: 1.15rem;
+        padding-bottom: 0.3rem;
+      }
+      .card .float-label {
+        position: absolute;
+        left: 0.5rem;
+        top: 50%;
+        translate: 0 -50%;
+        max-width: calc(100% - 1rem);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      .card .float-field.is-filled .float-label {
+        top: 0.2rem;
+        translate: 0 0;
+        font-size: 0.65rem;
+      }
       dialog {
         width: min(92vw, 30rem);
       }

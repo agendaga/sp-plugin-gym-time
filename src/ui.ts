@@ -298,6 +298,28 @@ function renderWorkoutTab(section: HTMLElement): void {
   }
 }
 
+/**
+ * Wraps a workout-card input in a floating-label field: the label shows
+ * inside the box at all times, centered while the input is empty and as a
+ * small label in the box's upper area once it has a value, so the two never
+ * overlap. The visible label only duplicates the input's aria-label, which
+ * stays the accessible name.
+ */
+function withFloatingLabel(input: HTMLInputElement, labelText: string): HTMLElement {
+  const label = el(
+    'span',
+    { class: 'float-label text-muted text-sm', 'aria-hidden': 'true' },
+    labelText,
+  );
+  const wrap = el('span', { class: 'float-field' }, input, label);
+  const update = (): void => {
+    wrap.classList.toggle('is-filled', input.value.trim() !== '');
+  };
+  input.addEventListener('input', update);
+  update();
+  return wrap;
+}
+
 function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLElement {
   const def = exerciseById(planned.exerciseId);
   const name = def?.name ?? planned.exerciseId;
@@ -325,6 +347,11 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
     value: String(DEFAULT_RIR),
     'aria-label': 'RIR (reps in reserve)',
   });
+  // Floating labels fold the old trailing unit spans into the boxes: the
+  // weight label carries the unit, and RIR spells out its full name.
+  const repsField = withFloatingLabel(repsInput, 'Reps');
+  const weightField = withFloatingLabel(weightInput, `Weight (${state.unit})`);
+  const rirField = withFloatingLabel(rirInput, 'Reps in Reserve');
 
   // Live ORM preview for the values currently in the three inputs, so the
   // user sees what the next log would score before logging it. Display
@@ -546,12 +573,9 @@ function plannedExerciseCard(plan: WorkoutPlan, planned: PlannedExercise): HTMLE
     el(
       'div',
       { class: 'row' },
-      repsInput,
-      el('span', { class: 'text-muted' }, 'reps'),
-      weightInput,
-      el('span', { class: 'text-muted' }, state.unit),
-      rirInput,
-      el('span', { class: 'text-muted' }, 'RIR'),
+      repsField,
+      weightField,
+      rirField,
       el('button', { class: 'btn-primary', onclick: () => void perform(logSet) }, 'Log set'),
       caret,
     ),
