@@ -149,8 +149,9 @@ test('marking an exercise complete puts it in the progress view', async () => {
   assert.ok(progress.textContent?.includes('Last session ORM: 95.2 kg'));
   assert.ok(progress.textContent?.includes('Progression set: 8×60 kg @ RIR 1'));
   assert.ok(!progress.textContent?.includes('Total volume'));
-  // Every other exercise still shows zero completed sessions.
-  assert.equal(progress.textContent?.split('Completed sessions: 0').length, 7); // 6 remaining exercises
+  // Exercises with zero completed sessions render no card at all, so no
+  // zero count appears anywhere in the tab.
+  assert.ok(!progress.textContent?.includes('Completed sessions: 0'));
 });
 
 test('incomplete planned work stays out of the progress view', async () => {
@@ -173,10 +174,10 @@ test('the progress graph needs two completed sessions and skips incomplete work'
   assert.equal(squat.querySelectorAll('svg').length, 0);
   assert.ok(squat.textContent?.includes('The ORM trend appears here after at least two completed workouts.'));
 
-  // The logged-but-incomplete bench session contributes no graph point.
-  const bench = cards.find((c) => c.querySelector('h3')?.textContent === 'Bench Press')!;
-  assert.equal(bench.querySelectorAll('svg').length, 0);
-  assert.ok(bench.textContent?.includes('The ORM trend appears here after at least two completed workouts.'));
+  // The logged-but-incomplete bench session contributes no graph point —
+  // with zero completed sessions it renders no card at all.
+  const bench = cards.find((c) => c.querySelector('h3')?.textContent === 'Bench Press');
+  assert.equal(bench, undefined);
   openMenuAndGo('workout');
 });
 
@@ -330,6 +331,43 @@ test('the exercises chip and chart point use the progression basis set', async (
   assert.equal(lastDot.getAttribute('data-orm'), '130');
 
   delete mem['plan:basis-1'];
+  registeredHooks[0]!.fn();
+  await flush();
+});
+
+test('the progress view renders a card only for exercises with completed sessions', () => {
+  openMenuAndGo('progress');
+  const cards = [...view('progress').querySelectorAll('.card')] as HTMLElement[];
+  // Back Squat is the only exercise with a completed session, so its card
+  // is the sole one and still shows its session count.
+  assert.deepEqual(
+    cards.map((c) => c.querySelector('h3')?.textContent),
+    ['Back Squat'],
+  );
+  assert.ok(cards[0]!.textContent?.includes('Completed sessions: 1'));
+  // Defined but never completed: never logged (Cable Fly) and logged but
+  // incomplete (Bench Press) both stay out of the tab entirely.
+  const names = view('progress').textContent ?? '';
+  assert.ok(!names.includes('Cable Fly'));
+  assert.ok(!names.includes('Bench Press'));
+  assert.ok(!names.includes('Completed sessions: 0'));
+});
+
+test('a progress view with only zero-session exercises shows the empty state', async () => {
+  const planKeys = Object.keys(mem).filter((k) => k.startsWith('plan:'));
+  const savedPlans = Object.fromEntries(planKeys.map((k) => [k, mem[k]!]));
+  for (const k of planKeys) delete mem[k];
+  registeredHooks[0]!.fn();
+  await flush();
+
+  openMenuAndGo('progress');
+  const progress = view('progress');
+  assert.equal(progress.querySelectorAll('.card').length, 0);
+  assert.ok(progress.textContent?.includes('No completed workouts yet'));
+  // Exercises are still defined, so this is not the no-exercises state.
+  assert.ok(!progress.textContent?.includes('No exercises defined yet.'));
+
+  Object.assign(mem, savedPlans);
   registeredHooks[0]!.fn();
   await flush();
 });

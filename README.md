@@ -62,7 +62,9 @@ one-rep max (ORM).
   and a muted `Progression set: —` line in the workout card.
 - **Completed-only accounting** — progress views and next-workout generation
   use only planned exercises marked complete and their explicitly logged sets.
-  Planned targets and incomplete work are never counted as performance.
+  Planned targets and incomplete work are never counted as performance. An
+  exercise with zero completed sessions has no Progress tab card at all; when
+  no exercise has one, the tab shows an empty state instead.
 - **Mark complete / reopen** — completing is an explicit user action per
   planned exercise; it can be undone.
 - **Workout history** — open a previous workout to change its date, add or

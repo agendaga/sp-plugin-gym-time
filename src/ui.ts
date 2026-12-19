@@ -891,8 +891,12 @@ function renderProgressTab(section: HTMLElement): void {
     section.append(el('div', { class: 'empty-state' }, 'No exercises defined yet.'));
     return;
   }
+  let renderedCards = 0;
   for (const def of [...state.store.exercises].sort((a, b) => a.name.localeCompare(b.name))) {
     const a = assessProgress(def.id, state.store.plans);
+    // An exercise with no completed session has nothing to show yet.
+    if (a.sessions.length === 0) continue;
+    renderedCards++;
     const last = a.sessions[a.sessions.length - 1];
     const basisSet = progressionBasisSet(last?.sets ?? [], def.targetSets);
     const basisOrm = basisSet ? setOrm(basisSet) : 0;
@@ -914,6 +918,11 @@ function renderProgressTab(section: HTMLElement): void {
         el('p', {}, `Progression set: ${basisSet ? `${basisSet.reps}×${fmtWeight(basisSet.weight)} ${state.unit} @ RIR ${basisSet.rir}` : '—'}`),
         el('p', { class: 'text-muted' }, `Last completed: ${last ? last.day : '—'}`),
       ),
+    );
+  }
+  if (renderedCards === 0) {
+    section.append(
+      el('div', { class: 'empty-state' }, 'No completed workouts yet — progress appears here after you log sets.'),
     );
   }
 }

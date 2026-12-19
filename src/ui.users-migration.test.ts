@@ -178,7 +178,9 @@ test('deleting a workout requires confirmation and leaves other users untouched'
   await flush();
   assert.equal(history.querySelectorAll('li').length, 0);
   assert.ok(view('workout').textContent?.includes('No plan yet'));
-  assert.ok(view('progress').textContent?.includes('Completed sessions: 0'));
+  // The deleted workout's user has no completed sessions left, so the
+  // progress tab renders no card at all.
+  assert.ok(!view('progress').textContent?.includes('Completed sessions:'));
   assert.equal(JSON.stringify(planRecords()), originalPlans);
   const key = Object.keys(mem).find((item) => item.startsWith(`user:${otherId}:plan:`))!;
   assert.equal(mem[key], '');
